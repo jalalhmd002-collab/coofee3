@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const cachePrefix = `zaina-app-shell:${new URL(scope).pathname}:`;
-const cacheName = `${cachePrefix}v14`;
+const cacheName = `${cachePrefix}v15`;
 const indexUrl = new URL('index.html', scope).href;
 const shellUrls = new Set([
     indexUrl,
@@ -12,8 +12,8 @@ const shellUrls = new Set([
         'inventory_hr.js',
         'reports_settings.js',
         'import_summary.js',
-        'vendor/xlsx-0.20.3.full.min.js',
-        'vendor/pdf-lib-1.17.1.min.js',
+        'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js',
+        'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js',
         'manifest.json',
         'icon-192.png?v=2',
         'icon-512.png?v=2',

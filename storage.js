@@ -636,7 +636,9 @@
             writeChain: Promise.resolve(),
             saveTimer: null,
             lastSavedSignature: null,
-            pendingSave: null
+            pendingSave: null,
+            hydratedUid: null,
+            cloudHadMeaningfulData: false
         };
         const cloudCleanupDates = new Map();
         const cloudChunkGracePeriod = 86400000;
@@ -660,16 +662,21 @@
                 const man = manSnap.data();
                 let payload = man.payload;
                 if (typeof payload !== 'string') {
-                    if (typeof man.generation !== 'string' || !Number.isSafeInteger(man.chunkCount) || man.chunkCount < 1) return null;
-                    const refs = Array.from({ length: man.chunkCount }, (_, idx) =>
-                        uf.fsSdk.doc(uf.db, 'zaina_cafe_stores', uid, 'appDataChunks', `${man.generation}_${idx}`)
+                    const generation = man.generation != null ? String(man.generation).trim() : '';
+                    const chunkCount = Number(man.chunkCount);
+                    if (!generation || !Number.isSafeInteger(chunkCount) || chunkCount < 1) return null;
+                    const refs = Array.from({ length: chunkCount }, (_, idx) =>
+                        uf.fsSdk.doc(uf.db, 'zaina_cafe_stores', uid, 'appDataChunks', `${generation}_${idx}`)
                     );
                     const snaps = await Promise.all(refs.map(ref => uf.fsSdk.getDoc(ref)));
-                    if (snaps.some(snap => !snap.exists() || typeof snap.data().payload !== 'string')) continue;
+                    if (snaps.some(snap => !snap.exists() || typeof snap.data()?.payload !== 'string')) continue;
                     payload = snaps.map(snap => snap.data().payload).join('');
                 }
                 const parsed = JSON.parse(payload);
-                parsed._lastUpdated = Math.max(parsed._lastUpdated || 0, man.lastUpdated || 0);
+                const manLastUpdated = typeof man.lastUpdated?.toMillis === 'function'
+                    ? man.lastUpdated.toMillis()
+                    : (Number(man.lastUpdated) || 0);
+                parsed._lastUpdated = Math.max(Number(parsed._lastUpdated) || 0, manLastUpdated);
                 return parsed;
             }
             throw new Error('Cloud backup has missing chunks.');
@@ -787,9 +794,15 @@
             const uf = window.__unifiedFirebase;
             if (!uf.user || !uf.db || !uf.fsSdk || (typeof p4_isResettingData !== 'undefined' && p4_isResettingData)) return;
             const uid = uf.user.uid;
+            if (uf.hydratedUid !== uid) return;
             let signature;
             try {
-                const { _lastUpdated, ...content } = compactStoreData(JSON.parse(jsonStr));
+                const parsed = compactStoreData(JSON.parse(jsonStr));
+                if (!window.__allowExplicitReset && uf.cloudHadMeaningfulData && !window.hasMeaningfulStoreData(parsed)) {
+                    console.warn('Blocked automatic overwrite of meaningful cloud data with empty local store.');
+                    return;
+                }
+                const { _lastUpdated, ...content } = parsed;
                 signature = JSON.stringify(content);
             } catch (e) { return; }
             if (uf.pendingSave?.uid === uid && uf.pendingSave.signature === signature) return;
@@ -852,18 +865,27 @@
                         setTimeout(finish, 1800);
                         authSdk.onAuthStateChanged(uf.auth, user => {
                             const prevUid = uf.user?.uid || null;
-                            if (prevUid !== (user?.uid || null)) {
+                            const nextUid = user?.uid || null;
+                            if (prevUid !== nextUid) {
                                 window.cancelScheduledCloudSave();
                                 uf.lastSavedSignature = null;
+                                uf.hydratedUid = null;
+                                uf.cloudHadMeaningfulData = false;
                             }
                             uf.user = user;
                             p1_cloudUser = user;
                             if (typeof p1_updateCloudBadge === 'function') {
                                 p1_updateCloudBadge(user ? 'متصل بالسحابة' : 'متزامن', user ? 'success' : 'idle');
                             }
+                            const hadListeners = uf.authListeners.length > 0;
                             uf.authListeners.forEach(fn => {
                                 try { fn(user, prevUid); } catch (e) {}
                             });
+                            if (resolved && nextUid && prevUid !== nextUid && !hadListeners) {
+                                window.unifiedLoadData(true).then(() => {
+                                    window.dispatchEvent(new Event('unifiedDataHydrated'));
+                                }).catch(() => {});
+                            }
                             finish();
                         }, () => finish());
                     });
@@ -1176,16 +1198,25 @@
                     applied = idbParsed || localParsed;
                     revision = unifiedStoreRevision;
                 }
-                const applyBest = (cloudParsed) => {
+                const applyBest = (cloudParsed, activeUid = null) => {
+                    const localBest = [localParsed, idbParsed].filter(Boolean)
+                        .sort((a, b) => (b._lastUpdated || 0) - (a._lastUpdated || 0))[0] || null;
                     const candidates = [cloudParsed, localParsed, idbParsed].filter(Boolean);
                     candidates.sort((a, b) => (b._lastUpdated || 0) - (a._lastUpdated || 0));
 
                     let chosen = candidates[0] || null;
                     // Guard: never overwrite meaningful local data with empty cloud data
                     if (chosen === cloudParsed && !window.hasMeaningfulStoreData(cloudParsed)) {
-                        const localBest = [localParsed, idbParsed].filter(Boolean).sort((a, b) => (b._lastUpdated || 0) - (a._lastUpdated || 0))[0];
                         if (window.hasMeaningfulStoreData(localBest) && !canReplaceStoreWithEmptyCatalog(cloudParsed, localBest)) {
                             chosen = localBest;
+                        }
+                    }
+                    // Guard: when cloud has meaningful data, never let empty local data (even with a newer _lastUpdated) hide it
+                    if (cloudParsed && window.hasMeaningfulStoreData(cloudParsed)) {
+                        let localOwner = null;
+                        try { localOwner = localStorage.getItem('ABU_HAZEM_COMMERCIAL_CLOUD_OWNER_V1'); } catch (e) {}
+                        if (!window.hasMeaningfulStoreData(localBest) || (activeUid && localOwner && localOwner !== activeUid)) {
+                            chosen = cloudParsed;
                         }
                     }
 
@@ -1194,6 +1225,16 @@
                         window.applyStoreDataInPlace(chosen);
                         applied = chosen;
                         revision = unifiedStoreRevision;
+                        if (chosen && chosen === cloudParsed && activeUid) {
+                            const jsonStr = serializeStoreData(window.storeData);
+                            writeLocalStore(jsonStr);
+                            p1_syncToIndexedDB(jsonStr).catch(() => {});
+                            try { localStorage.setItem('ABU_HAZEM_COMMERCIAL_CLOUD_OWNER_V1', activeUid); } catch (e) {}
+                            try {
+                                const { _lastUpdated, ...content } = compactStoreData(window.storeData);
+                                window.__unifiedFirebase.lastSavedSignature = { uid: activeUid, signature: JSON.stringify(content) };
+                            } catch (e) {}
+                        }
                         if (!force) window.dispatchEvent(new Event('unifiedDataHydrated'));
                     }
                 };
@@ -1206,12 +1247,20 @@
                     try {
                         cloudParsed = await window.unifiedReadCloudChunks(uid);
                         if (version !== unifiedLoadVersion || uid !== uf.user?.uid) return window.storeData;
+                        uf.hydratedUid = uid;
+                        uf.cloudHadMeaningfulData = Boolean(cloudParsed && window.hasMeaningfulStoreData(cloudParsed));
                         if (typeof p4_cloudHydrationComplete !== 'undefined') p4_cloudHydrationComplete = true;
+                        if (typeof p4_clearCloudError === 'function') p4_clearCloudError();
                     } catch (e) {
                         cloudParsed = null;
+                        if (uf.hydratedUid === uid) uf.hydratedUid = null;
+                        if (typeof p4_cloudHydrationComplete !== 'undefined') p4_cloudHydrationComplete = false;
+                        if (force && typeof p4_reportCloudError === 'function') {
+                            p4_reportCloudError('تعذر جلب البيانات من السحابة', e);
+                        }
                     }
                 }
-                applyBest(cloudParsed);
+                applyBest(cloudParsed, uid);
                 if (typeof p4_updateCloudAccountStatus === 'function') p4_updateCloudAccountStatus();
                 return window.storeData;
             };

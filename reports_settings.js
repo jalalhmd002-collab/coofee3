@@ -2742,11 +2742,16 @@
             try {
                 await window.__unifiedFirebase.writeChain;
                 const remote = await window.unifiedReadCloudChunks(p4_cloudUser.uid);
-                if (remote && (remote._lastUpdated || 0) > (p4_appData._lastUpdated || 0) &&
-                    (window.hasMeaningfulStoreData(remote) || !window.hasMeaningfulStoreData(p4_appData))) {
+                const remoteMeaningful = Boolean(remote && window.hasMeaningfulStoreData(remote));
+                const localMeaningful = window.hasMeaningfulStoreData(p4_appData);
+                if (remote && (
+                    (remoteMeaningful && !localMeaningful) ||
+                    ((remote._lastUpdated || 0) > (p4_appData._lastUpdated || 0) && (remoteMeaningful || !localMeaningful))
+                )) {
                     window.applyStoreDataInPlace(remote);
                     await window.unifiedSaveData({ syncCloud: false, touch: false });
                 }
+                window.__unifiedFirebase.hydratedUid = p4_cloudUser.uid;
                 p4_cloudHydrationComplete = true;
                 const raw = JSON.stringify(window.storeData);
                 await window.unifiedWriteCloudChunks(p4_cloudUser.uid, raw);
@@ -2768,7 +2773,7 @@
             p4_cloudLastSavedSignature = null;
             if (!user) return p4_updateCloudAccountStatus();
             await window.unifiedLoadData(true);
-            p4_cloudHydrationComplete = true;
+            p4_cloudHydrationComplete = window.__unifiedFirebase?.hydratedUid === user.uid;
             if (typeof window.hydrateAllModulesFromStore === 'function') {
                 window.hydrateAllModulesFromStore(window.storeData);
             }
