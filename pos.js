@@ -120,7 +120,7 @@
             clearTimeout(window.p4_toastTimer);
             window.p1_toastTimer = setTimeout(() => {
                 toast.classList.add('hidden');
-            }, isStockNotice ? 5500 : 2800);
+            }, 1000);
         }
 
         function p1_getCartStockRequirements() {
@@ -297,10 +297,11 @@
         function p1_renderTablesBar() {
             const container = document.getElementById('p1_tablesListContainer');
             if (!container) return;
-            const mobileSelect = document.getElementById('p1_mobileTableSelect');
             const tables = p1_appData.p1_tables || [];
+            const previousScroll = container.scrollTop;
+            const focusedId = container.contains(document.activeElement) ? document.activeElement.dataset.tableId : null;
+            let focusTarget;
             container.innerHTML = '';
-            mobileSelect?.replaceChildren(new Option('بيع مباشر (كاشير)', ''));
 
             tables.forEach(tbl => {
                 const isActive = p1_activeTableId === tbl.id;
@@ -309,7 +310,7 @@
                 const orderTotal = hasOrder ? tbl.order.items.reduce((s, it) => s + p1_parseFloat(it.total, p1_parseFloat(it.quantity, 0) * p1_parseFloat(it.price, 0)), 0) : 0;
                 const name = p1_toWesternDigits(tbl.name);
                 const status = hasOrder ? 'مشغولة' : 'متاحة';
-                if (mobileSelect) mobileSelect.add(new Option(`${name} • ${status} • ${p1_formatMoney(orderCount)} صنف`, tbl.id));
+                const statusFull = hasOrder ? `${status} • ${p1_formatMoney(orderCount)} صنف • ${p1_formatMoney(orderTotal)}` : status;
 
                 const pill = document.createElement('div');
                 pill.className = `p1_table_pill shrink-0 ${isActive ? 'p1_is-active is-active' : ''} ${hasOrder ? 'p1_has-order has-order' : ''}`;
@@ -317,7 +318,10 @@
                 const selectBtn = document.createElement('button');
                 selectBtn.type = 'button';
                 selectBtn.className = 'p1_table_select_btn';
+                selectBtn.dataset.tableId = tbl.id;
                 selectBtn.setAttribute('aria-pressed', String(isActive));
+                selectBtn.setAttribute('aria-label', `${name}، ${statusFull}`);
+                if (focusedId === selectBtn.dataset.tableId) focusTarget = selectBtn;
                 let longPressTimer = null;
                 let longPressFired = false;
                 selectBtn.onclick = () => {
@@ -355,23 +359,26 @@
                     selectBtn.addEventListener('pointercancel', cancelLongPress);
                     selectBtn.addEventListener('pointerleave', cancelLongPress);
                 }
-                const statusBadge = hasOrder
-                    ? `<span class="text-xs px-2 py-0.5 rounded-md ${isActive ? 'bg-white/20 text-white border border-white/40' : 'bg-amber-100 text-amber-900 border border-amber-300'} font-extrabold">مشغولة • ${p1_formatMoney(orderCount)} صنف • ${p1_formatMoney(orderTotal)}</span>`
-                    : `<span class="text-xs px-2 py-0.5 rounded-md ${isActive ? 'bg-white/20 text-white border border-white/40' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'} font-bold">متاحة</span>`;
+                const statusStyle = isActive ? 'bg-white/20 text-white border border-white/40'
+                    : hasOrder ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-emerald-50 text-emerald-800 border border-emerald-200';
                 selectBtn.innerHTML = `
                     <span class="flex items-center gap-1.5 min-w-0">
                         ${p1_svgIcon('table', isActive ? 'text-white' : 'text-[#0284C7]')}
                         <span class="p1_table_name_text">${window.escapeHtml(name)}</span>
                     </span>
-                    ${statusBadge}
+                    <span class="p1_table_status text-xs px-2 py-0.5 rounded-md ${statusStyle} ${hasOrder ? 'font-extrabold' : 'font-bold'}" aria-hidden="true">
+                        <span class="p1_table_status_full">${statusFull}</span>
+                        <span class="p1_table_status_compact">${status}</span>
+                    </span>
                 `;
 
                 pill.appendChild(selectBtn);
                 container.appendChild(pill);
             });
 
+            container.scrollTop = previousScroll;
+            focusTarget?.focus({ preventScroll: true });
             const activeTbl = p1_activeTableId ? tables.find(x => x.id === p1_activeTableId) : null;
-            if (mobileSelect) mobileSelect.value = activeTbl?.id ?? '';
             document.getElementById('p1_mobileClearTableBtn')?.classList.toggle('hidden', !activeTbl?.order?.items?.length);
 
             const indicator = document.getElementById('p1_activeTableIndicator');
@@ -387,11 +394,6 @@
 
             const directBtn = document.getElementById('p1_btnDirectSale');
             directBtn?.setAttribute('aria-pressed', String(p1_activeTableId === null));
-        }
-
-        function p1_selectMobileTable(tableId) {
-            if (tableId) p1_selectTable(tableId);
-            else p1_switchToDirectSale();
         }
 
         async function p1_openTableModal(mode, tableId = '') {
@@ -505,6 +507,7 @@
             if (!tbl) return;
 
             p1_activeTableId = tableId;
+            document.getElementById('p1_invoicePaidAmount').value = '';
             if (tbl.order && Array.isArray(tbl.order.items) && tbl.order.items.length > 0) {
                 p1_currentInvoiceState.items = JSON.parse(JSON.stringify(tbl.order.items));
                 p1_currentInvoiceState.discount = p1_parseFloat(tbl.order.discount, 0);
@@ -518,6 +521,7 @@
                 if (pInpEl) pInpEl.value = p1_currentInvoiceState.selectedParty?.phone || '';
                 document.getElementById('p1_invoiceDiscountInput').value = p1_currentInvoiceState.discount > 0 ? p1_currentInvoiceState.discount : '';
                 document.getElementById('p1_invoiceNotes').value = tbl.order.notes || '';
+                p1_updatePartyBadge();
                 p1_renderPaymentMethodsDropdown();
                 p1_renderInvoiceItemsList();
                 p1_updateCalculation();
@@ -526,7 +530,6 @@
                 p1_currentInvoiceState.items = [];
                 p1_currentInvoiceState.discount = 0;
                 document.getElementById('p1_invoiceDiscountInput').value = '';
-                document.getElementById('p1_invoicePaidAmount').value = '';
                 document.getElementById('p1_invoiceNotes').value = '';
                 p1_selectWalkInParty();
                 p1_renderInvoiceItemsList();
@@ -709,7 +712,7 @@
                         ${optsCount > 0 ? `<span class="text-[10px] px-1.5 py-0.5 rounded-md bg-sky-100 text-[#0284C7] font-bold shrink-0">${optsCount} خيارات</span>` : ''}
                     </div>
                     <div class="flex items-center justify-between w-full text-xs pt-1 border-t border-slate-200/70">
-                        <span class="p1_quick_item_price font-extrabold text-[#0284C7] font-mono">${p1_formatMoney(p.salePrice)}</span>
+                        <span class="p1_quick_item_price font-extrabold text-[#0284C7] font-mono">${p1_formatMoney(p.salePrice)} ₪</span>
                         <span class="text-slate-500 font-bold font-mono">${p1_renderStockQuantity(p)} ${window.escapeHtml(p.unit || '')}</span>
                     </div>
                 `;
@@ -975,11 +978,12 @@
         }
 
         function p1_updatePartyBadge() {
+            p1_renderCheckoutBalances();
             const badge = document.getElementById('p1_partyBalanceBadge');
             const text = document.getElementById('p1_partyBalanceText');
             const noteBadge = document.getElementById('p1_partyInvoiceNoteBadge');
             const noteText = document.getElementById('p1_partyInvoiceNoteText');
-            const p = p1_currentInvoiceState.selectedParty;
+            const p = p1_getRegisteredCheckoutCustomer();
 
             if (noteBadge && noteText) {
                 if (p && p.notes && p.id !== 'cust_walkin') {
@@ -1002,7 +1006,7 @@
                 text.textContent = `دين قائم: +${p1_formatMoney(p.balance)}`;
             } else {
                 badge.className = 'flex-1 px-3 py-1.5 rounded-xl border flex items-center justify-between bg-emerald-50 text-emerald-800 border-emerald-200 font-extrabold';
-                text.textContent = `رصيد دائن: ${p1_formatMoney(Math.abs(p.balance))}`;
+                text.textContent = `له رصيد: ${p1_formatMoney(Math.abs(p.balance))}`;
             }
         }
 
@@ -1404,23 +1408,104 @@
             });
         }
 
+        function p1_setPosUpperCollapsed(collapsed) {
+            const tab = document.getElementById('p1_tab-invoice');
+            const toggle = document.getElementById('p1_posUpperCollapseToggle');
+            const label = document.getElementById('p1_posUpperCollapseLabel');
+            if (!tab || !toggle) return;
+
+            const isCollapsed = Boolean(collapsed);
+            tab.classList.toggle('is-upper-collapsed', isCollapsed);
+            toggle.setAttribute('aria-expanded', String(!isCollapsed));
+            if (label) {
+                label.textContent = isCollapsed
+                    ? 'إظهار الطاولات والزبون والباركود'
+                    : 'طي الطاولات والزبون والباركود';
+            }
+        }
+
+        function p1_togglePosUpperSections() {
+            const toggle = document.getElementById('p1_posUpperCollapseToggle');
+            const isExpanded = toggle?.getAttribute('aria-expanded') === 'true';
+            p1_setPosUpperCollapsed(isExpanded);
+        }
+
+        function p1_initPosUpperCollapse() {
+            const mobileMq = window.matchMedia('(max-width: 767px)');
+            p1_setPosUpperCollapsed(mobileMq.matches);
+            mobileMq.addEventListener('change', (event) => {
+                p1_setPosUpperCollapsed(event.matches);
+            });
+        }
+
+        window.p1_togglePosUpperSections = p1_togglePosUpperSections;
+
+        function p1_fillFullPaymentAmount() {
+            const subtotal = p1_currentInvoiceState.items.reduce((s, it) => s + p1_parseFloat(it.total, 0), 0);
+            const discount = Math.max(0, p1_parseFloat(document.getElementById('p1_invoiceDiscountInput')?.value, 0));
+            const total = Math.max(0, Math.round((subtotal - discount) * 100) / 100);
+            const input = document.getElementById('p1_invoicePaidAmount');
+            if (!input) return;
+            input.value = String(total);
+            p1_updateCalculation();
+        }
+
+        window.p1_fillFullPaymentAmount = p1_fillFullPaymentAmount;
+
+        function p1_getRegisteredCheckoutCustomer(typedName = document.getElementById('p1_partySearchInput')?.value.trim()) {
+            if (!typedName) return null;
+            const id = p1_currentInvoiceState.selectedParty?.id;
+            if (!id || id === 'cust_walkin' || id === 'supp_walkin') return null;
+            const customer = (p1_appData.parties || []).find(p => p.id === id && p.type === 'customer');
+            if (!customer) return null;
+            const normalizeName = window.normalizeArabicName || (value => value.trim().toLowerCase());
+            return normalizeName(typedName) === normalizeName(customer.name) ? customer : null;
+        }
+
+        function p1_getCheckoutPayment(total) {
+            const input = document.getElementById('p1_invoicePaidAmount');
+            const text = input?.value.trim() || '';
+            const amount = p1_parseDecimalInput(text);
+            const cents = Math.round(amount * 100);
+            const valid = amount >= 0 && Number.isSafeInteger(cents);
+            const received = valid ? cents / 100 : 0;
+            const customer = p1_getRegisteredCheckoutCustomer();
+            const excess = Math.max(0, Math.round((received - total) * 100) / 100);
+            const receipt = customer && total > 0 && p1_currentInvoiceState.type !== 'purchase' ? excess : 0;
+            const paid = receipt > 0 || p1_canGiveChange() ? Math.min(total, received) : received;
+            return {
+                input, text, valid, paid, customer, receipt,
+                remaining: Math.round((total - paid) * 100) / 100,
+                change: receipt > 0 ? 0 : Math.round((received - paid) * 100) / 100
+            };
+        }
+
+        function p1_renderCheckoutBalances(payment = p1_getCheckoutPayment(p1_currentInvoiceState.total)) {
+            const current = p1_parseFloat(payment.customer?.balance, 0);
+            const after = Math.round((current + payment.remaining - payment.receipt) * 100) / 100;
+            const balances = { p1_balanceCurrent: current, p1_balanceInvoice: payment.remaining, p1_balanceAfter: after };
+            for (const [id, balance] of Object.entries(balances)) {
+                const display = document.getElementById(id);
+                if (!display) continue;
+                const credit = balance < 0 && id !== 'p1_balanceInvoice';
+                const formatted = credit ? 'له رصيد ' + p1_formatMoney(-balance) : p1_formatMoney(balance);
+                display.classList.toggle('p1_checkout_credit', credit);
+                display.dir = credit ? 'rtl' : 'ltr';
+                if (display.textContent !== formatted) display.textContent = formatted;
+            }
+        }
+
         function p1_updateCalculation() {
             const subtotal = p1_currentInvoiceState.items.reduce((s, it) => s + p1_parseFloat(it.total, 0), 0);
             const discount = Math.max(0, p1_parseFloat(document.getElementById('p1_invoiceDiscountInput')?.value, 0));
             const total = Math.max(0, Math.round((subtotal - discount) * 100) / 100);
-            const paidInp = document.getElementById('p1_invoicePaidAmount');
-
-            let paid = 0;
-            if (paidInp && paidInp.value !== '') {
-                paid = Math.max(0, p1_parseFloat(paidInp.value, 0));
-            } else {
-                paid = p1_isDebtPaymentMethod(p1_currentInvoiceState.paymentMethod) ? 0 : total;
-            }
+            const payment = p1_getCheckoutPayment(total);
 
             p1_currentInvoiceState.subtotal = subtotal;
             p1_currentInvoiceState.discount = discount;
             p1_currentInvoiceState.total = total;
-            p1_currentInvoiceState.paid = paid;
+            p1_currentInvoiceState.paid = payment.paid;
+            p1_renderCheckoutBalances(payment);
 
             document.getElementById('p1_invoiceSubtotalDisplay').textContent = `${p1_formatMoney(subtotal)}`;
             const formattedTotal = p1_formatMoney(total);
@@ -1430,18 +1515,26 @@
 
             const diffLabel = document.getElementById('p1_diffLabel');
             const diffValue = document.getElementById('p1_diffValue');
-            if (!diffLabel || !diffValue) return;
+            if (!diffLabel || !diffValue) return payment;
 
+            const diff = payment.remaining;
             if (total <= 0) {
                 diffLabel.textContent = 'حالة الفاتورة:';
                 diffValue.textContent = 'بانتظار إضافة الأصناف';
                 diffValue.className = 'font-bold text-slate-500';
-                p1_syncActiveTableAutoSave();
-                return;
-            }
-
-            const diff = Math.round((total - paid) * 100) / 100;
-            if (diff === 0) {
+            } else if (!payment.text || !payment.valid) {
+                diffLabel.textContent = 'حالة الفاتورة:';
+                diffValue.textContent = payment.text ? 'المبلغ المقبوض غير صالح' : 'بانتظار إدخال المبلغ المقبوض';
+                diffValue.className = 'font-bold text-slate-500';
+            } else if (payment.receipt > 0) {
+                diffLabel.textContent = 'دفعة لحساب الزبون:';
+                diffValue.textContent = p1_formatMoney(payment.receipt);
+                diffValue.className = 'font-extrabold text-emerald-700 font-mono';
+            } else if (payment.change > 0) {
+                diffLabel.textContent = 'الباقي للزبون:';
+                diffValue.textContent = p1_formatMoney(payment.change);
+                diffValue.className = 'font-extrabold text-emerald-700 font-mono';
+            } else if (diff === 0) {
                 diffLabel.textContent = 'حالة الفاتورة:';
                 diffValue.textContent = 'مدفوعة بالكامل (خالص)';
                 diffValue.className = 'font-extrabold text-emerald-700';
@@ -1449,31 +1542,13 @@
                 diffLabel.textContent = 'المتبقي كدين:';
                 diffValue.textContent = `+${p1_formatMoney(diff)}`;
                 diffValue.className = 'font-extrabold text-rose-600 font-mono';
-            } else if (p1_canGiveChange()) {
-                diffLabel.textContent = 'الباقي للزبون:';
-                diffValue.textContent = `${p1_formatMoney(Math.abs(diff))}`;
-                diffValue.className = 'font-extrabold text-emerald-700 font-mono';
             } else {
                 diffLabel.textContent = 'حالة الفاتورة:';
                 diffValue.textContent = 'المبلغ المدفوع أكبر من الإجمالي';
                 diffValue.className = 'font-extrabold text-rose-600';
             }
             p1_syncActiveTableAutoSave();
-        }
-
-        function p1_addQuickCashToPaid(amount) {
-            const inp = document.getElementById('p1_invoicePaidAmount');
-            if (!inp) return;
-            const cur = p1_parseFloat(inp.value, 0);
-            inp.value = Math.round((cur + amount) * 100) / 100;
-            p1_updateCalculation();
-        }
-
-        function p1_setExactCashPaid() {
-            const inp = document.getElementById('p1_invoicePaidAmount');
-            if (!inp) return;
-            inp.value = p1_currentInvoiceState.total || 0;
-            p1_updateCalculation();
+            return payment;
         }
 
         function p1_renderPaymentMethodsDropdown() {
@@ -1638,16 +1713,10 @@
 
         function p1_saveCurrentInvoice(shouldPrint = false) {
             window.p1_currentInvoiceState = p1_currentInvoiceState;
-            p1_updateCalculation();
-            const party = p1_currentInvoiceState.selectedParty || (p1_appData.parties || []).find(p => p.id === 'cust_walkin') || { id: 'cust_walkin', name: 'زبون عابر', type: 'customer', balance: 0 };
+            const payment = p1_updateCalculation();
             const items = p1_currentInvoiceState.items;
             const total = p1_currentInvoiceState.total;
-            const tendered = p1_currentInvoiceState.paid;
 
-            if (!party) {
-                p1_showToast('يرجى اختيار الزبون أولاً', 'error');
-                return;
-            }
             if (items.length === 0) {
                 p1_showToast('يرجى إضافة صنف واحد على الأقل للفاتورة', 'error');
                 return;
@@ -1656,23 +1725,20 @@
                 p1_showToast('إجمالي الفاتورة يجب أن يكون أكبر من صفر', 'error');
                 return;
             }
-            const canGiveChange = p1_canGiveChange();
-            if (tendered < 0 || (!canGiveChange && tendered > total + 0.0001)) {
-                p1_showToast('المبلغ المقبوض لا يمكن أن يكون سالباً أو أكبر من الإجمالي', 'error');
+            if (!payment.text || !payment.valid || payment.remaining < 0) {
+                p1_setMobileCheckoutOpen(true);
+                payment.input?.focus();
+                const message = !payment.text ? 'أدخل المبلغ المقبوض. أدخل 0 إذا لم تستلم أي مبلغ.'
+                    : payment.valid ? 'المبلغ المقبوض أكبر من الإجمالي' : 'أدخل مبلغًا مقبوضًا صالحًا وغير سالب';
+                p1_showToast(message, 'error');
                 return;
             }
-            const paid = canGiveChange ? Math.min(tendered, total) : tendered;
-            const change = Math.round((tendered - paid) * 100) / 100;
+            const { paid, remaining: diff, change, customer, receipt } = payment;
 
             const typedPartyName = (document.getElementById('p1_partySearchInput')?.value || '').trim();
-            const isRegisteredParty = party && party.id !== 'cust_walkin' &&
-                (!typedPartyName || (window.normalizeArabicName ? window.normalizeArabicName(typedPartyName) === window.normalizeArabicName(party.name) : typedPartyName.toLowerCase() === party.name.trim().toLowerCase()));
-            const effectiveParty = isRegisteredParty
-                ? party
-                : { id: 'cust_walkin', name: typedPartyName || 'زبون عابر', type: 'customer', balance: 0, phone: '' };
+            const effectiveParty = customer || { id: 'cust_walkin', name: typedPartyName || 'زبون عابر', phone: '' };
 
-            const diff = Math.round((total - paid) * 100) / 100;
-            if (diff > 0 && !isRegisteredParty) {
+            if (diff > 0 && !customer) {
                 p1_closeMobileCheckout();
                 window.appConfirm('الزبون غير مسجل في الدليل ولا يمكن تسجيل دين عليه. هل تريد فتح بطاقة تسجيل الزبون الآن؟', () => {
                     const prefill = (typedPartyName && typedPartyName !== 'زبون عابر') ? typedPartyName : '';
@@ -1708,10 +1774,12 @@
                 product.stockQuantity = Math.round((stock + stockDirection * quantity) * 100) / 100;
             }
 
-            if (party.id !== 'cust_walkin') {
-                party.phone = document.getElementById('p1_partyPhoneInput')?.value.trim() || party.phone || '';
+            const priorBalance = p1_parseFloat(customer?.balance, 0);
+            if (customer) {
+                customer.phone = document.getElementById('p1_partyPhoneInput')?.value.trim() || customer.phone || '';
                 const balDelta = invType === 'purchase' ? -diff : diff;
-                party.balance = Math.round((p1_parseFloat(party.balance, 0) + balDelta) * 100) / 100;
+                customer.balance = Math.round((priorBalance + balDelta) * 100) / 100;
+                if (balDelta !== 0) customer.balanceUpdatedAt = now.getTime();
             }
 
             const normalizedItems = JSON.parse(JSON.stringify(items)).map(it => {
@@ -1731,9 +1799,14 @@
                 };
             });
             const normalizedDate = p1_toWesternDigits(String(chosenDate || '')).slice(0, 10);
-            const remainingAmt = Math.max(0, Math.round((total - paid) * 100) / 100);
+            if (!Array.isArray(p1_appData.invoices)) p1_appData.invoices = [];
+            const baseId = 'INV_' + now.getTime();
+            let invoiceId = baseId;
+            for (let suffix = 2; p1_appData.invoices.some(invoice => invoice.id === invoiceId); suffix++) {
+                invoiceId = baseId + '_' + suffix;
+            }
             const invoiceObj = {
-                id: 'INV_' + Date.now(),
+                id: invoiceId,
                 type: invType,
                 partyId: effectiveParty.id,
                 partyName: effectiveParty.name,
@@ -1750,14 +1823,36 @@
                 total: total,
                 paidAmount: paid,
                 paid: paid,
-                remaining: remainingAmt,
+                remaining: diff,
                 paymentMethod,
                 wallet: paymentMethod,
                 notes: document.getElementById('p1_invoiceNotes')?.value.trim() || ''
             };
 
-            if (!Array.isArray(p1_appData.invoices)) p1_appData.invoices = [];
             p1_appData.invoices.unshift(invoiceObj);
+            if (receipt > 0) {
+                const excessCents = Math.round(receipt * 100);
+                const settledCents = Math.min(excessCents, Math.max(0, Math.round(priorBalance * 100)));
+                const entries = [
+                    { suffix: 'DEBT', cents: settledCents, note: 'تسديد دين سابق' },
+                    { suffix: 'CREDIT', cents: excessCents - settledCents, note: 'سند قبض - رصيد مستقبلي' }
+                ];
+                for (const { suffix, cents, note } of entries) {
+                    if (cents === 0) continue;
+                    recordCustomerReceipt(customer, {
+                        id: 'PAY_' + invoiceObj.id + '_' + suffix,
+                        invoiceId: invoiceObj.id,
+                        amount: cents / 100,
+                        wallet: paymentMethod,
+                        type: 'receipt',
+                        receiptPurpose: suffix === 'DEBT' ? 'debt_settlement' : 'future_credit',
+                        note,
+                        date: normalizedDate,
+                        time: invoiceObj.time,
+                        timestamp: invoiceObj.timestamp
+                    });
+                }
+            }
 
             if (p1_activeTableId) {
                 const tbl = (p1_appData.p1_tables || []).find(t => t.id === p1_activeTableId);
@@ -1770,8 +1865,9 @@
             p1_renderTablesBar();
             p1_renderQuickItemsGrid();
             p1_closeMobileCheckout();
-            const changeMessage = change > 0 ? ` • الباقي للزبون: ${p1_formatMoney(change)}` : '';
-            const successMessage = `تم حفظ الفاتورة بنجاح #${invoiceObj.id}${changeMessage}`;
+            const paymentMessage = receipt > 0 ? ` • تم تسجيل دفعة لحساب الزبون بقيمة ${p1_formatMoney(receipt)}`
+                : change > 0 ? ` • الباقي للزبون: ${p1_formatMoney(change)}` : '';
+            const successMessage = `تم حفظ الفاتورة بنجاح #${invoiceObj.id}${paymentMessage}`;
             p1_showToast(hasStockShortage ? `${successMessage}\n${p1_outOfStockWarning}` : successMessage, hasStockShortage ? 'stock' : null);
             if (typeof window.updateUnifiedHeader === 'function') window.updateUnifiedHeader();
 
@@ -1869,7 +1965,7 @@
             const bal = p1_parseFloat(p.balance, 0);
             const bEl = document.getElementById('p1_infoModalBalance');
             if (bEl) {
-                bEl.textContent = bal > 0 ? `+${p1_formatMoney(bal)} (دين)` : (bal < 0 ? `${p1_formatMoney(bal)}` : '0');
+                bEl.textContent = bal > 0 ? `+${p1_formatMoney(bal)} (دين)` : (bal < 0 ? `له رصيد: ${p1_formatMoney(-bal)}` : '0');
                 bEl.className = `font-extrabold font-mono ${bal > 0 ? 'text-rose-600' : (bal < 0 ? 'text-emerald-700' : 'text-slate-700')}`;
             }
             document.getElementById('p1_infoModalNotes').value = p.notes || '';
@@ -1932,6 +2028,7 @@
             p1_setHybridViewMode('auto');
             p1_updateCalculation();
             p1_initMobileCheckout();
+            p1_initPosUpperCollapse();
 
             window.addEventListener('resize', () => {
                 p1_setHybridViewMode('auto');
@@ -2281,14 +2378,16 @@
             return window.pur_viewMode === 'cards' || (window.pur_viewMode === 'auto' && window.innerWidth <= 768);
         }
 
+        window.pur_toggleViewMode = function() {
+            window.pur_setViewMode(pur_isCardViewActive() ? 'table' : 'cards');
+        };
+
         window.pur_setViewMode = function(mode) {
             window.pur_viewMode = mode === 'auto' || mode === 'cards' ? mode : 'table';
             const useCards = pur_isCardViewActive();
-            const bT = document.getElementById('pur_btnViewTable');
-            const bC = document.getElementById('pur_btnViewCards');
-            if (bT && bC) {
-                bT.className = useCards ? 'px-3 py-1.5 rounded-lg p1_btn-glass-soft text-xs font-bold' : 'px-3 py-1.5 rounded-lg p1_btn-glass-emerald text-xs font-bold';
-                bC.className = useCards ? 'px-3 py-1.5 rounded-lg p1_btn-glass-emerald text-xs font-bold' : 'px-3 py-1.5 rounded-lg p1_btn-glass-soft text-xs font-bold';
+            const toggleBtn = document.getElementById('pur_btnToggleViewMode');
+            if (toggleBtn) {
+                toggleBtn.textContent = useCards ? 'جدول' : 'بطاقات';
             }
             window.pur_renderItems(false);
         };
@@ -2304,13 +2403,52 @@
             if (line) Object.assign(item, line);
         };
 
+        window.pur_fillFullPaymentAmount = function() {
+            const total = Math.round(window.pur_items.reduce((s, it) => s + (it.total || 0), 0) * 100) / 100;
+            const paidInp = document.getElementById('pur_paidInput');
+            if (!paidInp) return;
+            paidInp.value = String(total);
+            window.pur_updatePaymentStatusBar();
+        };
+
+        window.pur_updatePaymentStatusBar = function() {
+            const bar = document.getElementById('pur_paymentStatusBar');
+            const textEl = document.getElementById('pur_paymentStatusText');
+            if (!bar || !textEl) return;
+            const total = Math.round(window.pur_items.reduce((s, it) => s + (it.total || 0), 0) * 100) / 100;
+            const paidText = (document.getElementById('pur_paidInput')?.value || '').trim();
+            const parsed = p1_parseDecimalInput(paidText);
+            if (total <= 0) {
+                bar.className = 'pur_payment_status_bar is-neutral';
+                textEl.textContent = 'بانتظار إضافة الأصناف';
+                return;
+            }
+            if (!paidText || !Number.isFinite(parsed) || parsed < 0) {
+                bar.className = 'pur_payment_status_bar is-neutral';
+                textEl.textContent = 'بانتظار إدخال المبلغ المدفوع';
+                return;
+            }
+            const paid = Math.round(parsed * 100) / 100;
+            const diff = Math.round((total - paid) * 100) / 100;
+            if (diff > 0) {
+                bar.className = 'pur_payment_status_bar is-debt';
+                textEl.innerHTML = `متبقي للمورد (دين علينا): <bdi dir="ltr" lang="en">${p1_formatMoney(diff)}</bdi>`;
+            } else if (diff === 0) {
+                bar.className = 'pur_payment_status_bar is-neutral';
+                textEl.innerHTML = 'مسددة بالكامل: <bdi dir="ltr" lang="en">0</bdi>';
+            } else {
+                const overpay = Math.abs(diff);
+                bar.className = 'pur_payment_status_bar is-credit';
+                textEl.innerHTML = `رصيد لنا عند المورد (دفعة زائدة): <bdi dir="ltr" lang="en">${p1_formatMoney(overpay)}</bdi>`;
+            }
+        };
+
         window.pur_renderItems = function(updatePaid = true) {
             const cont = document.getElementById('pur_itemsContainer');
             const totEl = document.getElementById('pur_totalDisplay');
-            const paidInp = document.getElementById('pur_paidInput');
             const total = Math.round(window.pur_items.reduce((s, it) => s + (it.total || 0), 0) * 100) / 100;
             if (totEl) totEl.textContent = `${p1_formatMoney(total)}`;
-            if (paidInp && updatePaid) paidInp.value = total > 0 ? total : '';
+            window.pur_updatePaymentStatusBar();
             if (!cont) return;
             if (window.pur_items.length === 0) {
                 cont.innerHTML = '<div class="text-center text-slate-500 py-6 font-semibold">لا توجد أصناف في فاتورة المشتريات</div>';
@@ -2326,17 +2464,28 @@
             </div>`;
             if (pur_isCardViewActive()) {
                 cont.innerHTML = '<div class="app-card-list grid gap-2.5">' + window.pur_items.map((it, idx) => `
-                    <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
-                        <div class="min-w-0 flex-1 space-y-1">
-                            <div class="text-[1.1rem] font-extrabold text-[#0F172A] leading-snug">${window.escapeHtml(it.name)}</div>
-                            <div class="text-[1.05rem] text-slate-700 font-bold font-mono flex flex-wrap items-center gap-x-2 gap-y-1">
-                                <bdi>${pur_unitCostFormat.format(it.quantity)} × ${pur_unitCostFormat.format(it.price)}</bdi>
-                                <span>=</span>
-                                <span class="text-[1.2rem] font-extrabold text-[#0284C7]">${p1_formatMoney(it.total)}</span>
+                    <div class="pur_item_card rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="min-w-0 flex-1 font-extrabold text-[#0F172A] text-[15px] leading-snug truncate">${window.escapeHtml(it.name)}</div>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <span class="font-mono font-extrabold text-[#0284C7] text-base" dir="ltr" lang="en">${p1_formatMoney(it.total)}</span>
+                                <button type="button" onclick="window.pur_removeItem(${idx})" class="w-8 h-8 rounded-lg bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 inline-flex items-center justify-center shadow-xs transition shrink-0" title="حذف الصنف" aria-label="حذف الصنف">${purTrashSvg}</button>
                             </div>
-                            ${stockDetails(it, idx)}
                         </div>
-                        <button type="button" onclick="window.pur_removeItem(${idx})" class="w-9 h-9 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 inline-flex items-center justify-center shadow-xs transition shrink-0" title="حذف الصنف" aria-label="حذف الصنف">${purTrashSvg}</button>
+                        <div data-pur-line-stock class="pur_item_card_meta grid grid-cols-3 gap-2 pt-2 border-t border-slate-200/70 text-center">
+                            <div class="min-w-0 flex flex-col items-center gap-1">
+                                <span class="text-[11px] font-bold text-slate-600 leading-tight">وحدات العبوة</span>
+                                <bdi class="font-mono font-extrabold text-slate-800 text-xs leading-8" dir="ltr" lang="en">${p1_formatMoney(it.stockPerUnit)}</bdi>
+                            </div>
+                            <div class="min-w-0 flex flex-col items-center gap-1">
+                                <span class="text-[11px] font-bold text-slate-600 leading-tight">للمخزون</span>
+                                <bdi data-stock-qty class="font-mono font-extrabold text-sky-800 text-xs leading-8" dir="ltr" lang="en">${p1_formatMoney(it.stockQty)}</bdi>
+                            </div>
+                            <div class="min-w-0 flex flex-col items-center gap-1">
+                                <span class="text-[11px] font-bold text-slate-600 leading-tight">تكلفة الوحدة</span>
+                                <bdi data-unit-cost class="font-mono font-extrabold text-slate-800 text-xs leading-8" dir="ltr" lang="en">${pur_unitCostFormat.format(it.unitCost)}</bdi>
+                            </div>
+                        </div>
                     </div>
                 `).join('') + '</div>';
             } else {
@@ -2389,7 +2538,19 @@
             if (!Array.isArray(data.parties)) data.parties = [];
 
             const total = Math.round(window.pur_items.reduce((s, it) => s + (it.total || 0), 0) * 100) / 100;
-            const paid = Math.max(0, parseFloat(p1_toWesternDigits(document.getElementById('pur_paidInput')?.value || '0')) || 0);
+            const paidInp = document.getElementById('pur_paidInput');
+            const paidText = (paidInp?.value || '').trim();
+            const parsedPaid = p1_parseDecimalInput(paidText);
+            if (!paidText || !Number.isFinite(parsedPaid) || parsedPaid < 0) {
+                if (typeof window.appAlert === 'function') {
+                    window.appAlert('يرجى إدخال المبلغ المدفوع أولاً (أو إدخال 0 لتسجيلها بالآجل)', 'error');
+                } else if (typeof p1_showToast === 'function') {
+                    p1_showToast('يرجى إدخال المبلغ المدفوع أولاً', 'error');
+                }
+                if (paidInp) paidInp.focus();
+                return;
+            }
+            const paid = Math.round(parsedPaid * 100) / 100;
             const paymentMethod = document.getElementById('pur_paymentMethodSelect')?.value || 'cash';
             const supId = document.getElementById('pur_selectedSupplierId')?.value || 'supp_walkin';
             const typedSupName = (document.getElementById('pur_supplierSearchInput')?.value || '').trim();
@@ -2401,11 +2562,13 @@
                 : { id: 'supp_walkin', name: typedSupName || 'مورد عام / نقدي' };
 
             const diffCheck = Math.round((total - paid) * 100) / 100;
-            if (diffCheck > 0 && !isRegisteredSup) {
-                window.appConfirm('المورد غير مسجل في الدليل ولا يمكن تسجيل دين عليه. هل تريد فتح بطاقة تسجيل المورد الآن؟', () => {
-                    const prefill = (typedSupName && typedSupName !== 'مورد عام / نقدي') ? typedSupName : '';
-                    window.pur_openNewSupplierModal('', prefill);
-                });
+            if (diffCheck !== 0 && !isRegisteredSup) {
+                const msg = diffCheck > 0
+                    ? 'لا يمكن تسجيل فاتورة شراء بالآجل أو بدفع جزئي لمورد عام / نقدي. يرجى اختيار مورد مسجل أولاً.'
+                    : 'لا يمكن تسجيل رصيد دائن (دفعة زائدة) لمورد عام / نقدي. يرجى اختيار مورد مسجل أولاً.';
+                if (typeof window.appAlert === 'function') window.appAlert(msg, 'error');
+                else if (typeof p1_showToast === 'function') p1_showToast(msg, 'error');
+                document.getElementById('pur_supplierSearchInput')?.focus();
                 return;
             }
 

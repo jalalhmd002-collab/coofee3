@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const cachePrefix = `zaina-app-shell:${new URL(scope).pathname}:`;
-const cacheName = `${cachePrefix}v4`;
+const cacheName = `${cachePrefix}v14`;
 const indexUrl = new URL('index.html', scope).href;
 const shellUrls = new Set([
     indexUrl,

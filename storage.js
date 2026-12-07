@@ -532,6 +532,39 @@
             return s || 'cash';
         };
 
+        window.getInvoiceWalletAmount = function(invoice, walletId) {
+            const norm = window.normalizePaymentMethodId;
+            const paid = Number(invoice.paidAmount ?? invoice.paid) || 0;
+            const split = invoice.legacyPayments;
+            if (split && typeof split === 'object' && !Array.isArray(split)) {
+                const tenders = Object.entries(split).map(([key, amount]) => [norm(key), Number(amount)]);
+                const total = tenders.reduce((sum, [, amount]) => sum + amount, 0);
+                if (tenders.every(([, amount]) => Number.isFinite(amount) && amount >= 0) && Math.abs(total - paid) < 0.005) {
+                    return tenders.reduce((sum, [key, amount]) => sum + (key === norm(walletId) ? amount : 0), 0);
+                }
+            }
+            return norm(invoice.paymentMethod || invoice.wallet) === norm(walletId) ? paid : 0;
+        };
+
+        window.getPartyPaymentDirection = function(party, payment) {
+            if (party.type === 'customer') return payment.type === 'payout' ? -1 : 1;
+            if (party.type !== 'supplier' || ['debt_increase', 'credit_note'].includes(payment.type)) return 0;
+            return payment.type === 'receipt_in' ? -1 : 1;
+        };
+
+        function recordCustomerReceipt(customer, receipt) {
+            if (!Array.isArray(customer.payments)) customer.payments = [];
+            customer.payments.push(receipt);
+            const balance = parseFloat(window.toWesternDigitsGlobal(customer.balance).replace(/,/g, '').replace(/[،٫]/g, '.')) || 0;
+            customer.balance = Math.round((balance - receipt.amount) * 100) / 100;
+            customer.balanceUpdatedAt = receipt.timestamp;
+        }
+
+        window.getPayrollWalletDirection = function(entry) {
+            if (entry.legacyConsumptionType === 'worker_price' || ['payment_in', 'cafe_funding'].includes(entry.type)) return -1;
+            return entry.type === 'deduction' ? 0 : 1;
+        };
+
         window.getWalletCurrentBalance = function(walletId, dataObj) {
             const data = dataObj || (typeof p1_appData !== 'undefined' ? p1_appData : null);
             if (!data) return 0;
@@ -540,15 +573,13 @@
             const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : 0; };
 
             const fromSales = (data.invoices || [])
-                .filter(i => i.type === 'sale' && normPm(i.paymentMethod || i.wallet) === targetId)
-                .reduce((s, i) => s + num(i.paidAmount ?? i.paid), 0);
+                .filter(i => i.type === 'sale')
+                .reduce((s, i) => s + window.getInvoiceWalletAmount(i, targetId), 0);
 
             let fromCustPayments = 0;
             (data.parties || []).filter(p => p.type === 'customer').forEach(c => {
                 (c.payments || []).forEach(pay => {
-                    if (normPm(pay.wallet) === targetId && (pay.type === 'receipt' || !pay.type)) {
-                        fromCustPayments += num(pay.amount);
-                    }
+                    if (normPm(pay.wallet) === targetId) fromCustPayments += window.getPartyPaymentDirection(c, pay) * num(pay.amount);
                 });
             });
 
@@ -557,13 +588,13 @@
                 .reduce((s, d) => s + num(d.amount), 0);
 
             const toPurchases = (data.invoices || [])
-                .filter(i => i.type === 'purchase' && normPm(i.paymentMethod || i.wallet) === targetId)
-                .reduce((s, i) => s + num(i.paidAmount ?? i.paid), 0);
+                .filter(i => i.type === 'purchase')
+                .reduce((s, i) => s + window.getInvoiceWalletAmount(i, targetId), 0);
 
             let toSuppPayments = 0;
             (data.parties || []).filter(p => p.type === 'supplier').forEach(sp => {
                 (sp.payments || []).forEach(pay => {
-                    if (normPm(pay.wallet) === targetId) toSuppPayments += num(pay.amount);
+                    if (normPm(pay.wallet) === targetId) toSuppPayments += window.getPartyPaymentDirection(sp, pay) * num(pay.amount);
                 });
             });
 
@@ -572,17 +603,25 @@
                 .reduce((s, e) => s + num(e.amount), 0);
 
             const toSalaries = (data.salaries || [])
-                .filter(sl => normPm(sl.wallet) === targetId && sl.type !== 'deduction')
-                .reduce((s, sl) => s + num(sl.amount), 0);
+                .filter(sl => normPm(sl.wallet) === targetId)
+                .reduce((s, sl) => s + window.getPayrollWalletDirection(sl) * num(sl.amount), 0);
 
             const toPartners = (data.partners || []).reduce((sum, pt) => {
                 const wSum = (pt.withdrawals || [])
-                    .filter(w => normPm(w.wallet) === targetId)
+                    .filter(w => normPm(w.wallet) === targetId && !w.isPartnerDeposit && w.type !== 'deposit')
                     .reduce((ws, w) => ws + num(w.amount), 0);
                 return sum + wSum;
             }, 0);
 
-            return Math.round(((fromSales + fromCustPayments + fromDeposits) - (toPurchases + toSuppPayments + toExpenses + toSalaries + toPartners)) * 100) / 100;
+            const { openingCash, cashTransfers } = data.legacyMetadata || {};
+            const opening = Object.entries(openingCash || {}).reduce((sum, [key, amount]) =>
+                sum + (normPm(key) === targetId ? num(amount) : 0), 0);
+            const transfers = Array.isArray(cashTransfers) ? cashTransfers.reduce((sum, transfer) => {
+                const direction = Number(normPm(transfer.toMethod) === targetId) - Number(normPm(transfer.fromMethod) === targetId);
+                return sum + direction * num(transfer.amount);
+            }, 0) : 0;
+            return Math.round((opening + transfers + fromSales + fromCustPayments + fromDeposits
+                - toPurchases - toSuppPayments - toExpenses - toSalaries - toPartners) * 100) / 100;
         };
 
         window.__unifiedFirebase = window.__unifiedFirebase || {
@@ -1304,7 +1343,9 @@
                     total: total,
                     paidAmount: paid,
                     paid: paid,
-                    remaining: Math.max(0, Math.round((total - paid) * 100) / 100),
+                    remaining: inv.remaining != null && inv.remaining !== '' && Number.isFinite(Number(inv.remaining))
+                        ? Number(inv.remaining)
+                        : Math.max(0, Math.round((total - paid) * 100) / 100),
                     paymentMethod: pm,
                     wallet: pm
                 };

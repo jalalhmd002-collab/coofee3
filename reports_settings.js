@@ -139,7 +139,7 @@
             icon?.replaceChildren();
             toast.classList.remove('hidden');
             if (window.p4_toastTimer) clearTimeout(window.p4_toastTimer);
-            window.p4_toastTimer = setTimeout(() => toast.classList.add('hidden'), 3000);
+            window.p4_toastTimer = setTimeout(() => toast.classList.add('hidden'), 1000);
         }
 
         /* =====================================================================
@@ -541,12 +541,13 @@
                 return date >= range.start && date <= range.end && p4_isCashWallet(wallet) && !p4_isDebtPaymentMethod(wallet);
             };
             const cents = value => Math.round(p4_parseSafeFloat(value) * 100);
-            const paid = inv => cents(inv.paidAmount ?? inv.paid);
+            const cash = p4_getPrimaryCashWalletId();
+            const paid = inv => cents(window.getInvoiceWalletAmount(inv, cash));
             const sum = (records, amount = record => cents(record.amount)) => records.reduce((total, record) => total + amount(record), 0);
-            const cashInvoices = (p4_appData.invoices || []).filter(inv => inCashPeriod(inv, inv.paymentMethod || inv.wallet) && paid(inv) > 0);
+            const cashInvoices = (p4_appData.invoices || []).filter(inv => inCashPeriod(inv, cash) && paid(inv) > 0);
             const sales = cashInvoices.filter(inv => !inv.type || inv.type === 'sale' || inv.type === 'بيع');
             const purchases = cashInvoices.filter(inv => inv.type === 'purchase' || inv.type === 'شراء');
-            const staff = (p4_appData.salaries || []).filter(record => record.type !== 'deduction' && inCashPeriod(record) && cents(record.amount) > 0);
+            const staff = (p4_appData.salaries || []).filter(record => inCashPeriod(record) && window.getPayrollWalletDirection(record) > 0 && cents(record.amount) > 0);
             const partners = (p4_appData.partners || []).flatMap(partner => (partner.withdrawals || [])
                 .filter(record => inCashPeriod(record) && cents(record.amount) > 0)
                 .map(record => ({ ...record, partnerName: partner.name })));
@@ -611,22 +612,29 @@
             }
 
             (p4_appData.invoices || []).forEach(inv => {
-                const wallet = window.normalizePaymentMethodId(inv.paymentMethod || inv.wallet);
-                const paid = inv.paidAmount ?? inv.paid;
-                if (!inv.type || inv.type === 'sale' || inv.type === 'بيع') addMovement(wallet, dateOnly(inv.date), 'receipts', paid);
-                if (inv.type === 'purchase' || inv.type === 'شراء') addMovement(wallet, dateOnly(inv.date), 'purchases', paid);
+                const category = inv.type === 'purchase' || inv.type === 'شراء' ? 'purchases' : 'receipts';
+                for (const { id } of wallets) addMovement(id, dateOnly(inv.date), category, window.getInvoiceWalletAmount(inv, id));
             });
             (p4_appData.parties || []).forEach(party => {
                 const category = party.type === 'customer' ? 'receipts' : 'purchases';
-                (party.payments || []).forEach(pay => addMovement(pay.wallet, pay.date, category, pay.amount));
+                (party.payments || []).forEach(pay => addMovement(pay.wallet, pay.date, category, pay.amount, window.getPartyPaymentDirection(party, pay)));
             });
             (p4_appData.expenses || []).forEach(exp => addMovement(exp.wallet, dateOnly(exp.date), 'expenses', exp.amount));
             (p4_appData.salaries || []).forEach(pay => {
-                if (pay.type !== 'deduction') addMovement(pay.wallet, dateOnly(pay.date), 'payroll', pay.amount);
+                addMovement(pay.wallet, dateOnly(pay.date), 'payroll', pay.amount, window.getPayrollWalletDirection(pay));
             });
             (p4_appData.deposits || []).forEach(dep => addMovement(dep.wallet, dateOnly(dep.date), 'financing', dep.amount));
             (p4_appData.partners || []).forEach(partner => {
-                (partner.withdrawals || []).forEach(w => addMovement(w.wallet, dateOnly(w.date), 'financing', w.amount, -1));
+                (partner.withdrawals || []).forEach(w => {
+                    if (!w.isPartnerDeposit && w.type !== 'deposit') {
+                        addMovement(w.wallet, dateOnly(w.date), 'financing', w.amount, -1);
+                    }
+                });
+            });
+            (p4_appData.legacyMetadata?.cashTransfers || []).forEach(transfer => {
+                const date = dateOnly(transfer.createdAt);
+                addMovement(window.normalizePaymentMethodId(transfer.fromMethod), date, 'financing', transfer.amount, -1);
+                addMovement(window.normalizePaymentMethodId(transfer.toMethod), date, 'financing', transfer.amount);
             });
             return { byWallet, totals };
         }
@@ -1248,8 +1256,60 @@
             return Math.round(((partner?.withdrawals || []).reduce((s, w) => s + p4_parseSafeFloat(w.amount, 0), 0)) * 100) / 100;
         }
 
+        function p4_migratePartnerWorkerLink(pt) {
+            if (!pt || typeof pt !== 'object') return '';
+            const rawNotes = String(pt.notes || '');
+            const match = rawNotes.match(/مرتبط بالعامل:\s*(worker-profile-[^\s|،,\n]+|[^\s|،,\n]+)/);
+            let workerId = String(pt.workerId || '').trim();
+            if (match) {
+                if (!workerId) workerId = match[1].trim();
+                pt.notes = rawNotes
+                    .replace(/\s*[|—-]?\s*مرتبط بالعامل:\s*(worker-profile-[^\s|،,\n]+|[^\s|،,\n]+)\s*[|—-]?\s*/g, ' ')
+                    .replace(/\s{2,}/g, ' ')
+                    .trim();
+                pt.workerId = workerId;
+            }
+            return workerId;
+        }
+
+        function p4_getLinkedWorkerName(workerId) {
+            const id = String(workerId || '').trim();
+            if (!id) return '';
+            const parties = Array.isArray(window.storeData?.parties) ? window.storeData.parties : (p4_appData.parties || []);
+            const emp = parties.find(p =>
+                p && p.type === 'employee' && (
+                    p.id === id ||
+                    `worker-profile-${p.id}` === id ||
+                    (p.workerProfileId && p.workerProfileId === id) ||
+                    (p.id && id.endsWith(p.id))
+                )
+            );
+            return emp?.name || id.replace(/^worker-profile-/, '');
+        }
+
+        function p4_renderPartnerWorkerLinkBadge(workerId) {
+            const box = document.getElementById('p4_partnerWorkerLinkBox');
+            const badge = document.getElementById('p4_partnerWorkerLinkBadge');
+            const capCol = document.getElementById('p4_partnerCapitalCol');
+            const idInput = document.getElementById('p4_partnerWorkerIdInput');
+            const cleanId = String(workerId || '').trim();
+            if (idInput) idInput.value = cleanId;
+            if (!box || !badge) return;
+            if (!cleanId) {
+                box.classList.add('hidden');
+                badge.textContent = '';
+                if (capCol) capCol.classList.add('sm:col-span-2');
+                return;
+            }
+            const workerName = p4_getLinkedWorkerName(cleanId);
+            badge.textContent = `مرتبط بملف العامل: ${workerName}`;
+            box.classList.remove('hidden');
+            if (capCol) capCol.classList.remove('sm:col-span-2');
+        }
+
         function p4_computePartnerMetrics() {
             const partners = p4_appData.partners || [];
+            partners.forEach(p4_migratePartnerWorkerLink);
             const allTimeProfit = p4_computeNetProfitForRange('2000-01-01', '2099-12-31').netIncome;
             const sharesTotal = Math.round(partners.reduce((s, p) => s + p4_parseSafeFloat(p.sharePercent, 0), 0) * 100) / 100;
             const totalDrawn = Math.round(partners.reduce((s, p) => s + p4_getPartnerDrawnTotal(p), 0) * 100) / 100;
@@ -1274,7 +1334,14 @@
             document.getElementById('p4_statSharesTotal').textContent = `${p4_formatMoney(summary.sharesTotal)}%`;
             document.getElementById('p4_statDistributableProfit').textContent = `${p4_formatMoney(summary.allTimeProfit)}`;
             document.getElementById('p4_statPartnersDrawn').textContent = `${p4_formatMoney(summary.totalDrawn)}`;
-            document.getElementById('p4_statPartnersRemaining').textContent = `${p4_formatMoney(summary.totalRemaining)}`;
+            const remLabelEl = document.getElementById('p4_statPartnersRemainingLabel');
+            const remValEl = document.getElementById('p4_statPartnersRemaining');
+            const remIsPos = summary.totalRemaining >= 0;
+            if (remLabelEl) remLabelEl.textContent = remIsPos ? 'أرباح متبقية للشركاء' : 'سحب زائد على الشركاء';
+            if (remValEl) {
+                remValEl.textContent = p4_formatMoney(Math.abs(summary.totalRemaining));
+                remValEl.className = remIsPos ? 'p4_partner_rem_pos' : 'p4_partner_rem_neg';
+            }
             document.getElementById('p4_partnersListCount').textContent = `${p4_toEnglishDigits(p4_appData.partners.length)} شريك`;
 
             const tbody = document.getElementById('p4_partnersTableBody');
@@ -1303,7 +1370,7 @@
                     <td data-label="النسبة"><span class="px-2.5 py-0.5 rounded-lg p4_badge_sky text-sm">${p4_formatMoney(pt.sharePercent)}%</span></td>
                     <td data-label="نصيب الربح" class="text-sky-800 font-extrabold">${p4_formatMoney(pt.shareProfit)}</td>
                     <td data-label="المسحوب" class="text-amber-700 font-bold">${p4_formatMoney(pt.drawn)}</td>
-                    <td data-label="المتبقي"><span class="px-2.5 py-0.5 rounded-lg ${pt.remaining >= 0 ? 'p4_badge_success' : 'p4_badge_danger'} text-sm">${p4_formatMoney(pt.remaining)}</span></td>
+                    <td data-label="المتبقي"><span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg ${pt.remaining >= 0 ? 'p4_badge_success' : 'p4_badge_danger'} text-sm"><span dir="ltr" lang="en">${p4_formatMoney(Math.abs(pt.remaining))}</span><span class="text-xs font-bold">${pt.remaining >= 0 ? 'له أرباح' : 'سحب زائد'}</span></span></td>
                 `;
                 tbody.appendChild(tr);
             });
@@ -1341,6 +1408,8 @@
             const titleEl = document.getElementById('p4_ptDetailsModalTitle');
             if (!pt || !modal || !body) return;
 
+            const workerId = p4_migratePartnerWorkerLink(pt);
+            const workerName = workerId ? p4_getLinkedWorkerName(workerId) : '';
             window.p4_selectedPartnerId = pt.id;
             if (titleEl) titleEl.textContent = pt.name || 'تفاصيل الشريك';
 
@@ -1350,6 +1419,11 @@
                         <div class="text-xs text-slate-500 mb-0.5">اسم الشريك</div>
                         <div class="text-slate-900 font-semibold">${p4_escapeHtml(pt.name || '')}</div>
                     </div>
+                    ${workerName ? `
+                    <div class="p4_pt_detail_box col-span-2 rounded-xl bg-sky-50 border border-sky-200 px-3 py-2.5">
+                        <div class="text-xs text-sky-700 mb-0.5">الربط الوظيفي</div>
+                        <div class="text-sky-900 font-bold">مرتبط بملف العامل: ${p4_escapeHtml(workerName)}</div>
+                    </div>` : ''}
                     <div class="p4_pt_detail_box rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5">
                         <div class="text-xs text-slate-500 mb-0.5">رقم الهاتف</div>
                         <div class="font-mono text-slate-800" dir="ltr">${p4_escapeHtml(pt.phone || '--')}</div>
@@ -1371,8 +1445,8 @@
                         <div class="font-mono text-amber-700" lang="en">${p4_formatMoney(pt.drawn)}</div>
                     </div>
                     <div class="p4_pt_detail_box rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5">
-                        <div class="text-xs text-slate-500 mb-0.5">المتبقي</div>
-                        <div class="font-mono ${pt.remaining >= 0 ? 'text-emerald-700' : 'text-rose-600'}" lang="en">${p4_formatMoney(pt.remaining)}</div>
+                        <div class="text-xs text-slate-500 mb-0.5">${pt.remaining >= 0 ? 'له أرباح' : 'سحب زائد'}</div>
+                        <div class="font-mono ${pt.remaining >= 0 ? 'text-emerald-700' : 'text-rose-600'}" lang="en">${p4_formatMoney(Math.abs(pt.remaining))}</div>
                     </div>
                     <div class="p4_pt_detail_box col-span-2 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5">
                         <div class="text-xs text-slate-500 mb-0.5">ملاحظات</div>
@@ -1421,6 +1495,7 @@
             document.getElementById('p4_partnerShareInput').value = '';
             document.getElementById('p4_partnerCapitalInput').value = '';
             document.getElementById('p4_partnerNotesInput').value = '';
+            p4_renderPartnerWorkerLinkBadge('');
             document.getElementById('p4_partnerFormTitle').textContent = 'إضافة شريك جديد';
             document.getElementById('p4_savePartnerBtnText').textContent = 'حفظ بيانات الشريك';
         }
@@ -1433,6 +1508,7 @@
             const sharePercent = p4_parseSafeFloat(document.getElementById('p4_partnerShareInput')?.value, NaN);
             const capital = p4_parseSafeFloat(document.getElementById('p4_partnerCapitalInput')?.value, 0);
             const notes = document.getElementById('p4_partnerNotesInput')?.value.trim() || '';
+            const workerId = document.getElementById('p4_partnerWorkerIdInput')?.value.trim() || '';
 
             if (!name) {
                 p4_showToast('يرجى إدخال اسم الشريك', 'error');
@@ -1465,6 +1541,7 @@
                 pt.sharePercent = sharePercent;
                 pt.capital = capital;
                 pt.notes = notes;
+                if (workerId) pt.workerId = workerId;
                 p4_showToast('تم تحديث بيانات الشريك بنجاح');
             } else {
                 const now = new Date();
@@ -1491,6 +1568,7 @@
         function p4_editPartner(id) {
             const pt = (p4_appData.partners || []).find(p => p.id === id);
             if (!pt) return;
+            const workerId = p4_migratePartnerWorkerLink(pt);
             document.getElementById('p4_editPartnerId').value = pt.id;
             document.getElementById('p4_partnerNameInput').value = pt.name || '';
             const phEl = document.getElementById('p4_partnerPhoneInput');
@@ -1500,6 +1578,7 @@
             if (shEl) { shEl.setAttribute('dir', 'ltr'); shEl.value = window.toEnDigits(pt.sharePercent ?? 0); }
             if (cpEl) { cpEl.setAttribute('dir', 'ltr'); cpEl.value = window.toEnDigits(pt.capital ?? 0); }
             document.getElementById('p4_partnerNotesInput').value = pt.notes || '';
+            p4_renderPartnerWorkerLinkBadge(workerId);
             document.getElementById('p4_partnerFormTitle').textContent = 'تعديل بيانات الشريك';
             document.getElementById('p4_savePartnerBtnText').textContent = 'حفظ التعديلات';
             p4_switchTab('partners');
@@ -1603,6 +1682,19 @@
             if (!pt) return;
             document.getElementById('p4_historyModalTitle').textContent = `سجل مسحوبات: ${pt.name}`;
             document.getElementById('p4_historyModalSubtitle').textContent = `نسبة الحصة: ${p4_formatMoney(pt.sharePercent)}%`;
+
+            const summary = p4_computePartnerMetrics();
+            const enriched = summary.enriched.find(p => p.id === id) || { shareProfit: 0, drawn: p4_getPartnerDrawnTotal(pt), remaining: 0 };
+            const profitEl = document.getElementById('p4_historyProfitShare');
+            const drawnEl = document.getElementById('p4_historyTotalDrawn');
+            const remEl = document.getElementById('p4_historyRemaining');
+            if (profitEl) profitEl.textContent = p4_formatMoney(enriched.shareProfit);
+            if (drawnEl) drawnEl.textContent = p4_formatMoney(enriched.drawn);
+            if (remEl) {
+                remEl.textContent = p4_formatMoney(enriched.remaining);
+                remEl.className = enriched.remaining >= 0 ? 'text-emerald-700' : 'text-rose-600';
+            }
+
             const listEl = document.getElementById('p4_partnerHistoryList');
             const wList = pt.withdrawals || [];
             if (listEl) {
@@ -1614,7 +1706,7 @@
                             <span class="text-sm text-slate-600">${p4_formatDisplayDate(w.date)} — ${p4_escapeHtml(p4_getPaymentMethodLabel(w.wallet))}</span>
                         </div>
                         <div class="flex items-center gap-2">
-                            <strong class="text-amber-700">${p4_formatMoney(w.amount)}</strong>
+                            <strong class="${w.isPartnerDeposit || w.type === 'deposit' || p4_parseSafeFloat(w.amount, 0) < 0 ? 'text-emerald-700' : 'text-amber-700'}" dir="ltr">${p4_parseSafeFloat(w.amount, 0) < 0 ? '+' : ''}${p4_formatMoney(Math.abs(p4_parseSafeFloat(w.amount, 0)))}</strong>
                             <button type="button" onclick="p4_deletePartnerWithdrawal('${pt.id}','${w.id}')" class="w-9 h-9 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 inline-flex items-center justify-center shadow-xs transition" title="حذف السحب" aria-label="حذف السحب"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button>
                         </div>
                     </div>`).join('');
@@ -2099,29 +2191,82 @@
                 if (parsed?.format === 'POS_SECURE_BACKUP' && parsed.payload) {
                     parsed = JSON.parse(decodeURIComponent(escape(atob(parsed.payload))));
                 }
+                if (!Array.isArray(parsed?.products) && !Array.isArray(parsed?.parties) &&
+                    (parsed?.workspacesBundle || ['menu', 'customers', 'purchases', 'workers'].some(key => Array.isArray(parsed?.[key])))) {
+                    report.error = 'هذه نسخة احتياطية عادية من البرنامج القديم. افتح البرنامج القديم واضغط Export New DB Format ثم اختر ملف JSON الناتج هنا.';
+                    return;
+                }
+                const note = parsed?.legacyMetadata?.sourceBackupNote;
+                const migrating = typeof note === 'string' && note.startsWith('cafe-pos/legacy-state-v1\n');
                 const { prepared, groups } = p4_prepareBackupImport(parsed, report);
                 if (!groups.size || (report.rows.length && ![...groups.values()].some(entries => entries.length))) {
                     report.error = 'لا تحتوي النسخة على بيانات صالحة للاستعادة.';
                     return;
                 }
+                if (migrating && report.rows.some(row => row.status === 'rejected' || row.status === 'ignored')) {
+                    p4_markImportFailure(report, 'توقّف النقل لأن النسخة تحتوي على سجلات تالفة أو مكررة. لم تُستبدل بيانات البرنامج الجديد.');
+                    return;
+                }
                 const normalized = window.normalizeImportedStoreData(prepared);
+                if (migrating && !window.hasMeaningfulStoreData(normalized)) {
+                    report.error = 'ملف العمل القديم فارغ.';
+                    return;
+                }
+                if (migrating && window.hasMeaningfulStoreData(window.storeData)) {
+                    const confirmed = await p4_confirmRestoreModal({
+                        label: file.name,
+                        date: p4_toEnglishDigits(parsed?.date || p4_getWesternDateString(new Date())),
+                        invoiceCount: Array.isArray(normalized?.invoices) ? normalized.invoices.length : 0
+                    });
+                    if (!confirmed) {
+                        p4_markImportFailure(report, 'أُلغي النقل.');
+                        return;
+                    }
+                    const now = new Date();
+                    try {
+                        window.addManualStoreRestorePoint({
+                            id: 'SNAP_IMPORT_' + now.getTime(), reason: 'قبل نقل بيانات البرنامج القديم',
+                            date: p4_getWesternDateString(now), time: p4_getWesternTimeString(now)
+                        });
+                    } catch (error) {
+                        p4_markImportFailure(report, 'تعذر حفظ نقطة استعادة لبيانات البرنامج الجديد، فتوقّف النقل.');
+                        return;
+                    }
+                } else {
+                    const confirmed = await p4_confirmRestoreModal({
+                        label: file.name,
+                        date: p4_toEnglishDigits(parsed?.date || p4_getWesternDateString(new Date())),
+                        invoiceCount: Array.isArray(normalized?.invoices) ? normalized.invoices.length : 0
+                    });
+                    if (!confirmed) {
+                        p4_markImportFailure(report, 'أُلغي الاستيراد.');
+                        return;
+                    }
+                }
+                const previous = JSON.parse(JSON.stringify(window.storeData));
                 window.applyStoreDataInPlace({
                     ...JSON.parse(JSON.stringify(p4_defaultData)), ...normalized,
+                    security: migrating ? previous.security : normalized.security || p4_defaultData.security,
                     importedBackupFileName: file.name, hasUnsavedChanges: false
                 });
-                window.__allowExplicitReset = true;
-                let saved;
                 try {
-                    saved = window.unifiedSaveData();
-                } finally {
-                    window.__allowExplicitReset = false;
-                }
-                if (!(await saved)) {
+                    window.__allowExplicitReset = true;
+                    let saved;
+                    try {
+                        saved = window.unifiedSaveData({ syncCloud: false });
+                    } finally {
+                        window.__allowExplicitReset = false;
+                    }
+                    if (!(await saved)) throw new Error('Store backup could not be persisted.');
+                } catch (error) {
+                    window.applyStoreDataInPlace(previous);
+                    console.error('Restore write failed:', error);
                     p4_markImportFailure(report, 'تعذر تأكيد حفظ النسخة على الجهاز. تحقق من البيانات قبل إعادة الاستيراد.');
                     return;
                 }
                 p4_captureBackupImportTotals(groups);
                 report.saved = true;
+                window.unifiedScheduleCloudSave(serializeStoreData(window.storeData));
                 window.hydrateAllModulesFromStore(window.storeData);
                 p4_updateBusinessNameUI();
                 p4_updateWelcomeCardUI();
@@ -2311,10 +2456,47 @@
                 }).join('');
         }
 
+        let p4_restoreModalResolver = null;
+
+        function p4_confirmRestoreModal({ label = 'نسخة احتياطية', date = '--', invoiceCount = 0 } = {}) {
+            const modal = document.getElementById('p4_restoreConfirmModal');
+            if (!modal) return Promise.resolve(true);
+            const lblEl = document.getElementById('p4_restoreModalLabel');
+            const dateEl = document.getElementById('p4_restoreModalDate');
+            const cntEl = document.getElementById('p4_restoreModalInvCount');
+            if (lblEl) lblEl.textContent = label || 'نسخة احتياطية';
+            if (dateEl) dateEl.textContent = p4_toEnglishDigits(date || '--');
+            if (cntEl) cntEl.textContent = p4_toEnglishDigits(invoiceCount ?? 0);
+            modal.classList.remove('hidden');
+            return new Promise(resolve => {
+                p4_restoreModalResolver = resolve;
+            });
+        }
+
+        function p4_resolveRestoreModal(confirmed) {
+            const modal = document.getElementById('p4_restoreConfirmModal');
+            if (modal) modal.classList.add('hidden');
+            if (typeof p4_restoreModalResolver === 'function') {
+                const resolve = p4_restoreModalResolver;
+                p4_restoreModalResolver = null;
+                resolve(Boolean(confirmed));
+            }
+        }
+
+        window.p4_resolveRestoreModal = p4_resolveRestoreModal;
+
         async function p4_restoreFromSnapshot(snapId) {
             const pt = p4_getStoredRestorePoints().find(x => x.id === snapId);
             const payload = pt?.data ?? pt?.payload;
             if (!payload) return;
+            const summary = p4_getRestorePointSummary(pt);
+            const label = pt.reason || (pt.isAutoDaily ? 'نقطة استعادة تلقائية' : (pt.label || 'نقطة استعادة داخلية'));
+            const confirmed = await p4_confirmRestoreModal({
+                label,
+                date: pt.date || '--',
+                invoiceCount: summary ? summary.invoiceCount : 0
+            });
+            if (!confirmed) return;
             try {
                 const data = JSON.parse(payload);
                 window.applyStoreDataInPlace({ ...data, hasUnsavedChanges: false });
@@ -2659,7 +2841,6 @@
 
         // === EXPLICIT WINDOW EXPORTS FOR ALL INLINE HANDLERS ===
         window.p1_addItemToCurrentInvoice = p1_addItemToCurrentInvoice;
-        window.p1_addQuickCashToPaid = p1_addQuickCashToPaid;
         window.p1_adjustItemQtyInput = p1_adjustItemQtyInput;
         window.p1_closeDeleteTableConfirmModal = p1_closeDeleteTableConfirmModal;
         window.p1_closeInvoicePaymentMenu = p1_closeInvoicePaymentMenu;
@@ -2719,7 +2900,6 @@
         window.p1_selectRegisteredParty = p1_selectRegisteredParty;
         window.p1_selectTable = p1_selectTable;
         window.p1_selectWalkInParty = p1_selectWalkInParty;
-        window.p1_setExactCashPaid = p1_setExactCashPaid;
         window.p1_setHybridViewMode = p1_setHybridViewMode;
         window.p1_showToast = p1_showToast;
         window.p1_startHeaderClock = p1_startHeaderClock;
@@ -3173,11 +3353,13 @@
             // 2. Rollback customer / supplier balance
             const tot = p4_parseSafeFloat(inv.totalAmount ?? inv.total, 0);
             const pd = p4_parseSafeFloat(inv.paidAmount ?? inv.paid, 0);
-            const diff = Math.round((tot - pd) * 100) / 100;
+            const balanceDelta = !isPurchase && inv.remaining != null ? p4_parseSafeFloat(inv.remaining, tot - pd) : tot - pd;
+            const diff = Math.round(balanceDelta * 100) / 100;
             if (inv.partyId && inv.partyId !== 'cust_walkin' && inv.partyId !== 'supp_walkin') {
                 const party = (p4_appData.parties || []).find(p => p.id === inv.partyId);
                 if (party && diff !== 0) {
                     party.balance = Math.round((p4_parseSafeFloat(party.balance, 0) - diff) * 100) / 100;
+                    if (party.type === 'customer') party.balanceUpdatedAt = Date.now();
                 }
             }
 
@@ -3191,6 +3373,13 @@
             p4_showToast('تم إلغاء الفاتورة واستعادة المخزون والأرصدة بنجاح');
         }
 
+        function p4_handleDepositTypeChange() {
+            const tSel = document.getElementById('p4_depTypeSelect');
+            const pBox = document.getElementById('p4_depPartnerContainer');
+            if (!tSel || !pBox) return;
+            pBox.classList.toggle('hidden', tSel.value !== 'إيداع من شريك');
+        }
+
         function p4_openDepositModal() {
             const sel = document.getElementById('p4_depWalletSelect');
             if (sel) {
@@ -3202,11 +3391,34 @@
                     sel.appendChild(opt);
                 });
             }
+            const pSel = document.getElementById('p4_depPartnerSelect');
+            if (pSel) {
+                pSel.innerHTML = '';
+                const partners = Array.isArray(window.storeData?.partners) ? window.storeData.partners : (p4_appData.partners || []);
+                if (partners.length === 0) {
+                    const opt = document.createElement('option');
+                    opt.value = '';
+                    opt.textContent = 'لا يوجد شركاء مسجلون';
+                    pSel.appendChild(opt);
+                } else {
+                    const defOpt = document.createElement('option');
+                    defOpt.value = '';
+                    defOpt.textContent = '-- اختر الشريك --';
+                    pSel.appendChild(defOpt);
+                    partners.forEach(pt => {
+                        const opt = document.createElement('option');
+                        opt.value = pt.id;
+                        opt.textContent = pt.name;
+                        pSel.appendChild(opt);
+                    });
+                }
+            }
             const tSel = document.getElementById('p4_depTypeSelect');
             const aInp = document.getElementById('p4_depAmountInput');
             const dInp = document.getElementById('p4_depDateInput');
             const nInp = document.getElementById('p4_depNoteInput');
             if (tSel) tSel.value = 'تغذية صندوق / إيداع عام';
+            p4_handleDepositTypeChange();
             if (aInp) aInp.value = '';
             if (dInp) dInp.value = p4_getWesternDateString();
             if (nInp) nInp.value = '';
@@ -3223,29 +3435,62 @@
             const amount = p4_parseSafeFloat(document.getElementById('p4_depAmountInput')?.value, 0);
             const wallet = document.getElementById('p4_depWalletSelect')?.value || 'cash';
             const date = window.toEnDigits(document.getElementById('p4_depDateInput')?.value || p4_getWesternDateString());
-            const note = (document.getElementById('p4_depNoteInput')?.value || '').trim() || type;
+            const noteInput = (document.getElementById('p4_depNoteInput')?.value || '').trim();
+            const isPartnerDep = type === 'إيداع من شريك';
+            const partnerId = isPartnerDep ? (document.getElementById('p4_depPartnerSelect')?.value || '') : '';
             if (amount <= 0) {
                 window.appAlert('يرجى إدخال مبلغ صحيح أكبر من صفر', 'error');
                 return;
             }
+            let targetPartner = null;
+            if (isPartnerDep) {
+                const partnersList = Array.isArray(window.storeData?.partners) ? window.storeData.partners : (p4_appData.partners || []);
+                targetPartner = partnersList.find(p => p.id === partnerId) || null;
+                if (!targetPartner) {
+                    window.appAlert('يرجى اختيار الشريك المسجل', 'error');
+                    return;
+                }
+            }
+
+            const roundedAmount = Math.round(amount * 100) / 100;
+            const depositId = 'DEP_' + Date.now();
+            const note = noteInput || (targetPartner ? `إيداع من الشريك: ${targetPartner.name}` : type);
 
             if (!Array.isArray(window.storeData.deposits)) window.storeData.deposits = [];
             p4_appData.deposits = window.storeData.deposits;
             window.storeData.deposits.unshift({
-                id: 'DEP_' + Date.now(),
+                id: depositId,
                 type,
-                amount: Math.round(amount * 100) / 100,
+                amount: roundedAmount,
                 wallet,
                 date,
                 note,
+                partnerId: targetPartner ? targetPartner.id : undefined,
                 timestamp: Date.now()
             });
+
+            if (targetPartner) {
+                if (!Array.isArray(targetPartner.withdrawals)) targetPartner.withdrawals = [];
+                targetPartner.withdrawals.unshift({
+                    id: `PDEP_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+                    type: 'deposit',
+                    isPartnerDeposit: true,
+                    depositId,
+                    amount: -roundedAmount,
+                    wallet,
+                    note: noteInput || 'إيداع من شريك',
+                    date,
+                    time: p4_getWesternTimeString(new Date())
+                });
+            }
+
             p4_appData.hasUnsavedChanges = true;
             if (typeof window.unifiedSaveData === 'function') window.unifiedSaveData();
             else p4_saveData();
             if (typeof p1_loadData === 'function') await p1_loadData();
             if (typeof window.updateUnifiedHeader === 'function') window.updateUnifiedHeader();
             p4_closeDepositModal();
+            p4_renderPartnersSection();
             p4_updateSidebarCashBalance();
             p4_updateReportData();
             p4_showToast('تم تسجيل الإيداع وتحديث رصيد الصندوق بنجاح');
@@ -3366,6 +3611,7 @@
         }
 
         window.p4_openDepositModal = p4_openDepositModal;
+        window.p4_handleDepositTypeChange = p4_handleDepositTypeChange;
         window.p4_renderTablesSettingsList = p4_renderTablesSettingsList;
         window.p4_openSettingsTableModal = p4_openSettingsTableModal;
         window.p4_closeSettingsTableModal = p4_closeSettingsTableModal;
@@ -3384,6 +3630,25 @@
             p3: 'p3', p3_inventory: 'p3', p3_salaries: 'p3', p3_expenses: 'p3_expenses',
             p4: 'p4', p4_reports: 'p4', p4_invoices: 'p4_invoices', p4_partners: 'p4', p4_settings: 'p4'
         };
+        const zainaScreenTitles = {
+            home: 'الرئيسية',
+            p1: 'الكاشير',
+            p1_sale: 'الكاشير',
+            p1_purchase: 'المشتريات',
+            p2: 'الزبائن والديون',
+            p2_suppliers: 'الموردين',
+            p3: 'المخزون',
+            p3_inventory: 'المخزون',
+            p3_salaries: 'العمال',
+            p3_expenses: 'المصاريف',
+            p4: 'التقارير',
+            p4_reports: 'التقارير',
+            p4_invoices: 'سجل الفواتير',
+            p4_partners: 'الشركاء',
+            p4_settings: 'الإعدادات',
+            treasury: 'الخزينة'
+        };
+        let zainaActiveScreenTarget = 'home';
         const zainaHomeView = 'home';
         const zainaExitPosition = -1;
         let zainaHistoryEntry = null;
@@ -3568,6 +3833,7 @@
                 if (mBtn) mBtn.classList.toggle('is-active', isAct);
             });
             const normalizedTarget = (target === 'p1') ? 'p1_sale' : (target === 'p3' ? 'p3_inventory' : (target === 'p4' ? 'p4_reports' : target));
+            zainaActiveScreenTarget = Object.hasOwn(zainaScreenTitles, normalizedTarget) ? normalizedTarget : zainaHomeView;
             zainaTrackNavigation(Object.hasOwn(zainaScreenPanels, normalizedTarget) ? normalizedTarget : zainaHomeView);
             document.querySelectorAll('#coffeeDropdownMenu button').forEach(btn => {
                 const oc = btn.getAttribute('onclick') || '';
@@ -3656,22 +3922,63 @@
             }
         });
 
+        window.updateUnifiedScreenBadge = function(target = zainaActiveScreenTarget) {
+            const titleEl = document.getElementById('unifiedScreenTitle');
+            if (!titleEl) return;
+            titleEl.textContent = zainaScreenTitles[target] || 'الرئيسية';
+        };
+
         window.updateUnifiedHeader = function() {
             try {
-                const data = window.storeData;
-                if (data) {
-                    const cashEl = document.getElementById('unifiedCashDisplay');
-                    if (cashEl && typeof p1_getWalletCurrentBalance === 'function' && typeof p1_getPrimaryCashWalletId === 'function') {
-                        const bal = p1_getWalletCurrentBalance(p1_getPrimaryCashWalletId());
-                        cashEl.textContent = `${p1_formatMoney(bal)}`;
-                    }
-                }
+                window.updateUnifiedScreenBadge(zainaActiveScreenTarget);
             } catch (e) {}
         };
 
         let p4_invDateMode = 'today';
+        const p4_invPageSize = 8;
+        let p4_invCurrentPage = 1;
+        let p4_invTotalPages = 1;
+
+        function p4_onInvFilterChange() {
+            p4_invCurrentPage = 1;
+            p4_renderInvoicesStandalone();
+        }
+
+        function p4_goToInvPage(page) {
+            const target = Math.min(Math.max(1, parseInt(page, 10) || 1), p4_invTotalPages);
+            if (target === p4_invCurrentPage) return;
+            p4_invCurrentPage = target;
+            p4_renderInvoicesStandalone();
+        }
+
+        function p4_renderInvPagination(totalItems) {
+            const bar = document.getElementById('p4_invPaginationBar');
+            if (!bar) return;
+            if (totalItems === 0) {
+                bar.classList.add('hidden');
+                bar.innerHTML = '';
+                return;
+            }
+            bar.classList.remove('hidden');
+            const totalPages = Math.max(1, Math.ceil(totalItems / p4_invPageSize));
+            p4_invTotalPages = totalPages;
+            const cur = Math.min(Math.max(1, p4_invCurrentPage), totalPages);
+
+            const optionsHtml = Array.from({ length: totalPages }, (_, idx) => {
+                const p = idx + 1;
+                return `<option value="${p}" ${p === cur ? 'selected' : ''}>صفحة ${p} من ${totalPages}</option>`;
+            }).join('');
+
+            bar.innerHTML = `
+                <button type="button" onclick="p4_goToInvPage(${cur - 1})" class="p4_inv_page_btn" ${cur <= 1 ? 'disabled' : ''}>السابق</button>
+                <select id="p4_invPageSelect" class="p4_inv_page_select" aria-label="اختر الصفحة" onchange="p4_goToInvPage(this.value)" lang="en">${optionsHtml}</select>
+                <button type="button" onclick="p4_goToInvPage(${cur + 1})" class="p4_inv_page_btn" ${cur >= totalPages ? 'disabled' : ''}>التالي</button>
+            `;
+        }
+
         function p4_setInvDateMode(mode) {
             p4_invDateMode = mode;
+            p4_invCurrentPage = 1;
             const bToday = document.getElementById('p4_invBtnToday');
             const bCustom = document.getElementById('p4_invBtnCustom');
             const bAll = document.getElementById('p4_invBtnAll');
@@ -3746,6 +4053,7 @@
             });
 
             const totalSum = filtered.reduce((acc, inv) => acc + p4_parseSafeFloat(inv.totalAmount ?? inv.total, 0), 0);
+            const paidSum = filtered.reduce((acc, inv) => acc + Math.max(0, p4_parseSafeFloat(inv.paidAmount ?? inv.paid, 0)), 0);
             const remSum = filtered.reduce((acc, inv) => {
                 const tot = p4_parseSafeFloat(inv.totalAmount ?? inv.total, 0);
                 const pd = p4_parseSafeFloat(inv.paidAmount ?? inv.paid, 0);
@@ -3755,9 +4063,11 @@
             if (logBadge) logBadge.textContent = `${filtered.length} فاتورة`;
             const cEl = document.getElementById('p4_invStatCount');
             const tEl = document.getElementById('p4_invStatTotal');
+            const pEl = document.getElementById('p4_invStatPaid');
             const rEl = document.getElementById('p4_invStatRemaining');
             if (cEl) cEl.textContent = p4_toEnglishDigits(filtered.length);
             if (tEl) tEl.textContent = p4_formatMoney(totalSum);
+            if (pEl) pEl.textContent = p4_formatMoney(paidSum);
             if (rEl) rEl.textContent = p4_formatMoney(remSum);
 
             p4_closeAllRowMenus();
@@ -3767,12 +4077,18 @@
 
             if (filtered.length === 0) {
                 logBody.innerHTML = '<tr><td colspan="8" class="p-4 text-center text-slate-500 font-semibold">لا توجد فواتير مطابقة للبحث أو الفترة</td></tr>';
+                p4_renderInvPagination(0);
                 p4_applyHybridDisplayMode();
                 return;
             }
 
+            p4_invTotalPages = Math.max(1, Math.ceil(filtered.length / p4_invPageSize));
+            p4_invCurrentPage = Math.min(Math.max(1, p4_invCurrentPage), p4_invTotalPages);
+            const startIdx = (p4_invCurrentPage - 1) * p4_invPageSize;
+            const pageItems = filtered.slice(startIdx, startIdx + p4_invPageSize);
+
             logBody.innerHTML = '';
-            filtered.forEach(inv => {
+            pageItems.forEach(inv => {
                 const t = normType(inv.type);
                 const tot = p4_parseSafeFloat(inv.totalAmount ?? inv.total, 0);
                 const pd = p4_parseSafeFloat(inv.paidAmount ?? inv.paid, 0);
@@ -3803,6 +4119,7 @@
                 `;
                 logBody.appendChild(tr);
             });
+            p4_renderInvPagination(filtered.length);
             p4_applyHybridDisplayMode();
         }
 
@@ -3901,6 +4218,8 @@
 
         window.p4_setInvDateMode = p4_setInvDateMode;
         window.p4_renderInvoicesStandalone = p4_renderInvoicesStandalone;
+        window.p4_onInvFilterChange = p4_onInvFilterChange;
+        window.p4_goToInvPage = p4_goToInvPage;
         window.p4_initInvoicesScreen = function() {
             p4_setInvDateMode(p4_invDateMode || 'today');
         };

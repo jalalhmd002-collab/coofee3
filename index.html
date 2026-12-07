@@ -106,6 +106,10 @@
                         <svg class="w-4 h-4 text-[#0284C7] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
                         <span>الرئيسية</span>
                     </button>
+                    <button type="button" onclick="window.navigateTo('p4_reports')" class="w-full h-[42px] min-h-[42px] px-3 rounded-xl text-right font-bold text-[14px] text-slate-800 hover:bg-sky-50 hover:text-[#0284C7] whitespace-nowrap flex items-center gap-2.5 transition">
+                        <svg class="w-4 h-4 text-sky-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+                        <span>التقارير وقائمة الدخل</span>
+                    </button>
                     <div class="my-1 border-t border-slate-100"></div>
                     <button type="button" onclick="window.navigateTo('p1_sale')" class="w-full h-[42px] min-h-[42px] px-3 rounded-xl text-right font-bold text-[14px] text-slate-800 hover:bg-sky-50 hover:text-[#0284C7] whitespace-nowrap flex items-center gap-2.5 transition">
                         <svg class="w-4 h-4 text-[#0284C7] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
@@ -137,10 +141,6 @@
                         <span>المصاريف التشغيلية</span>
                     </button>
                     <div class="my-1 border-t border-slate-100"></div>
-                    <button type="button" onclick="window.navigateTo('p4_reports')" class="w-full h-[42px] min-h-[42px] px-3 rounded-xl text-right font-bold text-[14px] text-slate-800 hover:bg-sky-50 hover:text-[#0284C7] whitespace-nowrap flex items-center gap-2.5 transition">
-                        <svg class="w-4 h-4 text-sky-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
-                        <span>التقارير وقائمة الدخل</span>
-                    </button>
                     <button type="button" onclick="window.navigateTo('p4_invoices')" class="w-full h-[42px] min-h-[42px] px-3 rounded-xl text-right font-bold text-[14px] text-slate-800 hover:bg-sky-50 hover:text-[#0284C7] whitespace-nowrap flex items-center gap-2.5 transition">
                         <svg class="w-4 h-4 text-sky-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
                         <span>سجل الفواتير</span>
@@ -179,111 +179,98 @@
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
-            <div class="px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-1 sm:gap-1.5">
-                <span class="text-[11px] sm:text-xs font-bold text-emerald-800">الصندوق:</span>
-                <span id="unifiedCashDisplay" lang="en" class="font-mono font-extrabold text-emerald-700 text-xs sm:text-sm">0</span>
+            <div id="unifiedScreenBadge" class="unified-screen-badge" aria-live="polite">
+                <span id="unifiedScreenTitle">الرئيسية</span>
             </div>
         </div>
     </header>
 
     <!-- Home Dashboard View (Default Active View) -->
     <div id="view-home" class="app-tab-panel flex-1 flex flex-col">
-        <main class="flex-1 w-full max-w-[1200px] mx-auto px-4 py-4 md:py-6 space-y-4 md:space-y-5">
-            <!-- Read-only 4-stat KPI Card -->
-            <section aria-label="ملخص اليوم" class="home-kpi-card bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
-                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
-                    <div class="home-kpi-item rounded-xl bg-slate-50/80 border border-slate-100 px-3.5 py-3 text-center flex flex-col items-center justify-center">
-                        <div class="flex items-center justify-center gap-2 text-slate-600 mb-1">
-                            <span class="w-7 h-7 rounded-lg bg-sky-100 text-[#0284C7] flex items-center justify-center shrink-0">
-                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="12" x2="12" y1="2" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-                            </span>
-                            <span class="home-kpi-label">مبيعات اليوم</span>
+        <main class="flex-1 w-full max-w-[1200px] mx-auto px-4 py-3 md:py-6 space-y-3 md:space-y-5">
+            <!-- Read-only 2 Split KPI Cards -->
+            <section aria-label="ملخص اليوم" class="home_kpi_stats">
+                <div class="app-surface-card p2_customer_stat_card p2_customer_stat_receipts">
+                    <h3>المبيعات والطاولات</h3>
+                    <dl class="p2_customer_stat_metrics">
+                        <div>
+                            <dt>مبيعات اليوم</dt>
+                            <dd id="homeKpiTodaySales" dir="ltr" lang="en">0</dd>
                         </div>
-                        <div id="homeKpiTodaySales" lang="en" class="home-kpi-value font-mono text-slate-900">0</div>
-                    </div>
-                    <div class="home-kpi-item rounded-xl bg-slate-50/80 border border-slate-100 px-3.5 py-3 text-center flex flex-col items-center justify-center">
-                        <div class="flex items-center justify-center gap-2 text-slate-600 mb-1">
-                            <span class="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16"/><path d="M6 10v8"/><path d="M18 10v8"/><path d="M8 6h8l2 4H6l2-4Z"/></svg>
-                            </span>
-                            <span class="home-kpi-label">طاولات مفتوحة</span>
+                        <div>
+                            <dt>طاولات مفتوحة</dt>
+                            <dd id="homeKpiOpenTables" dir="ltr" lang="en">0</dd>
                         </div>
-                        <div id="homeKpiOpenTables" lang="en" class="home-kpi-value font-mono text-slate-900">0</div>
-                    </div>
-                    <div class="home-kpi-item rounded-xl bg-slate-50/80 border border-slate-100 px-3.5 py-3 text-center flex flex-col items-center justify-center">
-                        <div class="flex items-center justify-center gap-2 text-slate-600 mb-1">
-                            <span class="w-7 h-7 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
-                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
-                            </span>
-                            <span class="home-kpi-label">نواقص المخزن</span>
+                    </dl>
+                </div>
+                <div class="app-surface-card p2_customer_stat_card p2_customer_stat_debt">
+                    <h3>المخزون والديون</h3>
+                    <dl class="p2_customer_stat_metrics">
+                        <div>
+                            <dt>نواقص المخزن</dt>
+                            <dd id="homeKpiLowStock" dir="ltr" lang="en">0</dd>
                         </div>
-                        <div id="homeKpiLowStock" lang="en" class="home-kpi-value font-mono text-slate-900">0</div>
-                    </div>
-                    <div class="home-kpi-item rounded-xl bg-slate-50/80 border border-slate-100 px-3.5 py-3 text-center flex flex-col items-center justify-center">
-                        <div class="flex items-center justify-center gap-2 text-slate-600 mb-1">
-                            <span class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>
-                            </span>
-                            <span class="home-kpi-label">إجمالي الديون</span>
+                        <div>
+                            <dt>إجمالي الديون</dt>
+                            <dd id="homeKpiTotalDebts" dir="ltr" lang="en">0</dd>
                         </div>
-                        <div id="homeKpiTotalDebts" lang="en" class="home-kpi-value font-mono text-slate-900">0</div>
-                    </div>
+                    </dl>
                 </div>
             </section>
 
-            <!-- 2-Column Grid of 6 Action Cards -->
-            <section aria-label="الإجراءات السريعة" class="home-action-grid grid grid-cols-2 gap-3 md:gap-4">
-                <button type="button" onclick="window.home_goDirectSale()" class="home-action-card bg-white border border-slate-200 rounded-2xl p-4 md:p-5 text-center shadow-xs hover:border-sky-300 hover:bg-sky-50/40 transition flex flex-col items-center justify-center gap-3">
-                    <span class="w-11 h-11 rounded-xl bg-sky-50 text-[#0284C7] border border-sky-100 flex items-center justify-center shrink-0">
+            <!-- 2-Column Grid of 8 Action Cards -->
+            <section aria-label="الإجراءات السريعة" class="home-action-grid grid grid-cols-2 gap-2.5 md:gap-4">
+                <button type="button" onclick="window.home_goDirectSale()" class="home-action-card rounded-2xl p-4 md:p-5 text-center hover:border-sky-300 hover:bg-sky-50/50 transition flex flex-col items-center justify-center gap-3">
+                    <span class="home-action-icon w-11 h-11 rounded-xl bg-sky-50 text-[#0284C7] border border-sky-100 flex items-center justify-center shrink-0">
                         <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
                     </span>
                     <span class="home-action-title text-slate-900">بيع مباشر (كاشير)</span>
                 </button>
 
-                <button type="button" onclick="window.home_openQuickTableModal()" class="home-action-card bg-white border border-slate-200 rounded-2xl p-4 md:p-5 text-center shadow-xs hover:border-amber-300 hover:bg-amber-50/40 transition flex flex-col items-center justify-center gap-3">
-                    <span class="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">
+                <button type="button" onclick="window.home_openQuickTableModal()" class="home-action-card rounded-2xl p-4 md:p-5 text-center hover:border-amber-300 hover:bg-amber-50/50 transition flex flex-col items-center justify-center gap-3">
+                    <span class="home-action-icon w-11 h-11 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">
                         <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16"/><path d="M6 10v8"/><path d="M18 10v8"/><path d="M8 6h8l2 4H6l2-4Z"/></svg>
                     </span>
                     <span class="home-action-title text-slate-900">طاولة عالسريع</span>
                 </button>
 
-                <button type="button" onclick="window.home_goCustomers()" class="home-action-card bg-white border border-slate-200 rounded-2xl p-4 md:p-5 text-center shadow-xs hover:border-emerald-300 hover:bg-emerald-50/40 transition flex flex-col items-center justify-center gap-3">
-                    <span class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
+                <button type="button" onclick="window.home_goCustomers()" class="home-action-card rounded-2xl p-4 md:p-5 text-center hover:border-emerald-300 hover:bg-emerald-50/50 transition flex flex-col items-center justify-center gap-3">
+                    <span class="home-action-icon w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
                         <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                     </span>
                     <span class="home-action-title text-slate-900">ديون وحساب زبون</span>
                 </button>
 
-                <button type="button" onclick="window.home_goPurchase()" class="home-action-card bg-white border border-slate-200 rounded-2xl p-4 md:p-5 text-center shadow-xs hover:border-indigo-300 hover:bg-indigo-50/40 transition flex flex-col items-center justify-center gap-3">
-                    <span class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center shrink-0">
+                <button type="button" onclick="window.home_goPurchase()" class="home-action-card rounded-2xl p-4 md:p-5 text-center hover:border-indigo-300 hover:bg-indigo-50/50 transition flex flex-col items-center justify-center gap-3">
+                    <span class="home-action-icon w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center shrink-0">
                         <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>
                     </span>
                     <span class="home-action-title text-slate-900">فاتورة شراء</span>
                 </button>
 
-                <button type="button" onclick="window.home_goExpenses()" class="home-action-card bg-white border border-slate-200 rounded-2xl p-4 md:p-5 text-center shadow-xs hover:border-rose-300 hover:bg-rose-50/40 transition flex flex-col items-center justify-center gap-3">
-                    <span class="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center shrink-0">
+                <button type="button" onclick="window.home_goExpenses()" class="home-action-card rounded-2xl p-4 md:p-5 text-center hover:border-rose-300 hover:bg-rose-50/50 transition flex flex-col items-center justify-center gap-3">
+                    <span class="home-action-icon w-11 h-11 rounded-xl bg-rose-50 text-rose-600 border border-rose-100 flex items-center justify-center shrink-0">
                         <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>
                     </span>
                     <span class="home-action-title text-slate-900">مصروف / سحب</span>
                 </button>
 
-                <button type="button" onclick="window.home_goReports()" class="home-action-card bg-white border border-slate-200 rounded-2xl p-4 md:p-5 text-center shadow-xs hover:border-teal-300 hover:bg-teal-50/40 transition flex flex-col items-center justify-center gap-3">
-                    <span class="w-11 h-11 rounded-xl bg-teal-50 text-teal-600 border border-teal-100 flex items-center justify-center shrink-0">
+                <button type="button" onclick="window.home_goReports()" class="home-action-card rounded-2xl p-4 md:p-5 text-center hover:border-teal-300 hover:bg-teal-50/50 transition flex flex-col items-center justify-center gap-3">
+                    <span class="home-action-icon w-11 h-11 rounded-xl bg-teal-50 text-teal-600 border border-teal-100 flex items-center justify-center shrink-0">
                         <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
                     </span>
-                    <span class="home-action-title text-slate-900">التقارير وسجل الفواتير</span>
+                    <span class="home-action-title text-slate-900">التقارير المالية</span>
                 </button>
 
-                <button type="button" onclick="window.navigateTo('p4_invoices')" class="home-action-card bg-white border border-slate-200 rounded-2xl p-4 md:p-5 text-center shadow-xs hover:border-sky-300 hover:bg-sky-50/40 transition flex flex-col items-center justify-center gap-3">
-                    <span class="w-11 h-11 rounded-xl bg-sky-50 text-[#0284C7] border border-sky-100 flex items-center justify-center shrink-0">
+                <button type="button" onclick="window.navigateTo('p4_invoices')" class="home-action-card rounded-2xl p-4 md:p-5 text-center hover:border-sky-300 hover:bg-sky-50/50 transition flex flex-col items-center justify-center gap-3">
+                    <span class="home-action-icon w-11 h-11 rounded-xl bg-sky-50 text-[#0284C7] border border-sky-100 flex items-center justify-center shrink-0">
                         <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
                     </span>
                     <span class="home-action-title text-slate-900">سجل الفواتير</span>
                 </button>
 
-                <button type="button" onclick="window.home_openCalculatorModal()" class="home-action-card bg-white border border-slate-200 rounded-2xl p-4 md:p-5 text-center shadow-xs hover:border-slate-300 hover:bg-slate-50 transition flex flex-col items-center justify-center gap-3">
-                    <span class="w-11 h-11 rounded-xl bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center shrink-0">
+                <button type="button" onclick="window.home_openCalculatorModal()" class="home-action-card rounded-2xl p-4 md:p-5 text-center hover:border-slate-300 hover:bg-slate-50/70 transition flex flex-col items-center justify-center gap-3">
+                    <span class="home-action-icon w-11 h-11 rounded-xl bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center shrink-0">
                         <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></svg>
                     </span>
                     <span class="home-action-title text-slate-900">الآلة الحاسبة</span>
@@ -406,8 +393,8 @@
             <div class="p1_pos_main_grid">
 
                 <!-- العمود الأول (اليمين - 2 أعمدة): إدارة الطاولات والطلبات -->
-                <div class="p1_pos_col_tables lg:col-span-2 space-y-3 min-w-0">
-                    <div class="p1_tables_bar space-y-3">
+                <div class="p1_pos_col_tables lg:col-span-2 min-w-0">
+                    <div id="p1_posTablesPanel" class="p1_tables_bar space-y-3">
                         <div class="app-mobile-hide-heading flex items-center justify-between border-b border-slate-100 pb-2.5 gap-2">
                             <div class="flex items-center gap-2">
                                 <svg class="p1_svg_icon p1_svg_icon_lg text-[#0284C7]" viewBox="0 0 24 24"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
@@ -420,15 +407,10 @@
                             <button type="button" id="p1_btnDirectSale" onclick="p1_switchToDirectSale()" aria-pressed="true" class="w-full flex items-center justify-center gap-1.5">
                                 <span>بيع مباشر (كاشير)</span>
                             </button>
-                        </div>
-
-                        <div id="p1_tablesListContainer" class="flex flex-col space-y-2 pr-1"></div>
-                        <div class="p1_mobile_table_picker">
-                            <select id="p1_mobileTableSelect" aria-label="الطاولة أو البيع المباشر" onchange="p1_selectMobileTable(this.value)">
-                                <option value="">بيع مباشر (كاشير)</option>
-                            </select>
                             <button type="button" id="p1_mobileClearTableBtn" class="hidden" onclick="p1_clearActiveTableOrder()">تفريغ الطاولة</button>
                         </div>
+
+                        <div id="p1_tablesListContainer" class="flex flex-col space-y-2 pr-1" role="group" aria-label="الطاولات"></div>
                     </div>
                 </div>
 
@@ -437,80 +419,89 @@
 
                     <!-- كرت بيانات العميل (سطر واحد نظيف) -->
                     <div id="p1_partySelectionCard" class="p1_desktop-card space-y-2.5 p1_theme-border-emerald relative z-30">
-                        <div class="flex items-center gap-2 w-full">
-                            <div class="relative flex-1 min-w-0">
-                                <div class="app-search-clear-wrap relative">
-                                    <input type="text" id="p1_partySearchInput" onfocus="p1_handlePartyInputFocus()" onblur="p1_handlePartyInputBlur()" oninput="p1_handlePartySearch(this.value)" onkeydown="p1_handlePartySearchKeyDown(event)" placeholder="اسم الزبون (زبون عابر)..." class="w-full px-3 text-[#0F172A] font-bold">
-                                    <button type="button" onclick="window.appClearSearchInput('p1_partySearchInput')" class="app-search-clear-btn" title="مسح" aria-label="مسح">×</button>
+                            <div class="flex items-center gap-2 w-full">
+                                <div class="relative flex-1 min-w-0">
+                                    <div class="app-search-clear-wrap relative">
+                                        <input type="text" id="p1_partySearchInput" onfocus="p1_handlePartyInputFocus()" onblur="p1_handlePartyInputBlur()" oninput="p1_handlePartySearch(this.value)" onkeydown="p1_handlePartySearchKeyDown(event)" placeholder="اسم الزبون (زبون عابر)..." class="w-full px-3 text-[#0F172A] font-bold">
+                                        <button type="button" onclick="window.appClearSearchInput('p1_partySearchInput')" class="app-search-clear-btn" title="مسح" aria-label="مسح">×</button>
+                                    </div>
+                                    <div id="p1_partySuggestions" class="hidden absolute top-full right-0 left-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-2xl z-50"></div>
                                 </div>
-                                <div id="p1_partySuggestions" class="hidden absolute top-full right-0 left-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-2xl z-50"></div>
+                                <button type="button" id="p1_mobileResetInvoiceBtn" onclick="p1_resetInvoiceForm()" aria-label="تفريغ الفاتورة">تفريغ</button>
+                                <button type="button" id="p1_btnPosCalculator" onclick="window.home_openCalculatorModal()" title="الآلة الحاسبة" aria-label="الآلة الحاسبة" class="p1_pos_calc_btn h-11 rounded-xl border border-slate-200 bg-white hover:bg-sky-50 text-slate-700 hover:text-[#0284C7] flex items-center justify-center shrink-0 shadow-xs transition">
+                                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></svg>
+                                </button>
+                                <button type="button" id="p1_btnCustomerInfo" onclick="p1_openCustomerInfoModal()" title="معلومات الزبون" aria-label="معلومات الزبون" class="hidden h-11 w-11 rounded-xl border border-slate-200 bg-white hover:bg-sky-50 text-[#0284C7] flex items-center justify-center shrink-0 shadow-xs transition">
+                                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></svg>
+                                </button>
                             </div>
-                            <button type="button" id="p1_btnPosCalculator" onclick="window.home_openCalculatorModal()" title="الآلة الحاسبة" aria-label="الآلة الحاسبة" class="p1_pos_calc_btn h-11 rounded-xl border border-slate-200 bg-white hover:bg-sky-50 text-slate-700 hover:text-[#0284C7] flex items-center justify-center shrink-0 shadow-xs transition">
-                                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></svg>
-                            </button>
-                            <button type="button" id="p1_btnCustomerInfo" onclick="p1_openCustomerInfoModal()" title="معلومات الزبون" aria-label="معلومات الزبون" class="hidden h-11 w-11 rounded-xl border border-slate-200 bg-white hover:bg-sky-50 text-[#0284C7] flex items-center justify-center shrink-0 shadow-xs transition">
-                                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></svg>
-                            </button>
-                        </div>
 
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <div id="p1_partyBalanceBadge" class="hidden flex-1 px-3 py-1.5 rounded-xl border flex items-center justify-between font-bold">
-                                <span id="p1_partyBalanceText">--</span>
-                            </div>
-                            <div id="p1_partyInvoiceNoteBadge" class="hidden flex-1 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 flex items-center gap-1.5 font-bold">
-                                <svg class="p1_svg_icon text-amber-700 shrink-0" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                                <span id="p1_partyInvoiceNoteText" class="truncate"></span>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <div id="p1_partyBalanceBadge" class="hidden flex-1 px-3 py-1.5 rounded-xl border flex items-center justify-between font-bold">
+                                    <span id="p1_partyBalanceText">--</span>
+                                </div>
+                                <div id="p1_partyInvoiceNoteBadge" class="hidden flex-1 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 flex items-center gap-1.5 font-bold">
+                                    <svg class="p1_svg_icon text-amber-700 shrink-0" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                                    <span id="p1_partyInvoiceNoteText" class="truncate"></span>
+                                </div>
                             </div>
                         </div>
-                    </div>
 
                     <!-- كرت إضافة الأصناف والباركود -->
                     <div id="p1_invoiceItemsBuilderCard" class="p1_desktop-card space-y-3 p1_theme-border-emerald relative z-20">
-                        <div class="app-mobile-hide-heading flex items-center justify-between border-b border-slate-100 pb-2.5 flex-wrap gap-2">
-                            <span id="p1_itemsSectionTitle" class="text-[#0F172A] flex items-center gap-2 font-extrabold">
-                                <svg class="p1_svg_icon p1_svg_icon_lg text-[#0284C7]" viewBox="0 0 24 24"><path d="M3 5v14"/><path d="M8 5v14"/><path d="M12 5v14"/><path d="M17 5v14"/><path d="M21 5v14"/></svg>
-                                <span>مسح الباركود أو البحث السريع عن الصنف</span>
-                            </span>
-                            <span class="text-xs text-slate-500 font-bold">امسح الباركود ثم اضغط Enter</span>
-                        </div>
-
-                        <div class="p1_item_entry">
-                            <div class="p1_item_search relative min-w-0">
-                                <label class="block text-slate-700 mb-1 font-bold">الصنف / الباركود:</label>
-                                <div class="app-search-clear-wrap relative">
-                                    <input type="text" id="p1_invoiceProductSearchInput" onfocus="p1_handleProductInputFocus()" onblur="p1_handleProductInputBlur()" oninput="p1_handleProductSearch(this.value)" onkeydown="p1_handleProductSearchKeyDown(event)" placeholder="امسح الباركود أو اكتب اسم الصنف..." class="w-full px-3 text-[#0F172A] font-bold">
-                                    <button type="button" onclick="window.appClearSearchInput('p1_invoiceProductSearchInput')" class="app-search-clear-btn" title="مسح" aria-label="مسح">×</button>
+                        <div id="p1_itemEntryPanel" class="space-y-3">
+                                <div class="app-mobile-hide-heading flex items-center justify-between border-b border-slate-100 pb-2.5 flex-wrap gap-2">
+                                    <span id="p1_itemsSectionTitle" class="text-[#0F172A] flex items-center gap-2 font-extrabold">
+                                        <svg class="p1_svg_icon p1_svg_icon_lg text-[#0284C7]" viewBox="0 0 24 24"><path d="M3 5v14"/><path d="M8 5v14"/><path d="M12 5v14"/><path d="M17 5v14"/><path d="M21 5v14"/></svg>
+                                        <span>مسح الباركود أو البحث السريع عن الصنف</span>
+                                    </span>
+                                    <span class="text-xs text-slate-500 font-bold">امسح الباركود ثم اضغط Enter</span>
                                 </div>
-                                <input type="hidden" id="p1_selectedInvoiceProductId" value="">
-                                <div id="p1_productSuggestions" class="hidden absolute top-full right-0 left-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-2xl z-50"></div>
+
+                                <div class="p1_item_entry">
+                                    <div class="p1_item_search relative min-w-0">
+                                        <label class="block text-slate-700 mb-1 font-bold">الصنف / الباركود:</label>
+                                        <div class="app-search-clear-wrap relative">
+                                            <input type="text" id="p1_invoiceProductSearchInput" onfocus="p1_handleProductInputFocus()" onblur="p1_handleProductInputBlur()" oninput="p1_handleProductSearch(this.value)" onkeydown="p1_handleProductSearchKeyDown(event)" placeholder="امسح الباركود أو اكتب اسم الصنف..." class="w-full px-3 text-[#0F172A] font-bold">
+                                            <button type="button" onclick="window.appClearSearchInput('p1_invoiceProductSearchInput')" class="app-search-clear-btn" title="مسح" aria-label="مسح">×</button>
+                                        </div>
+                                        <input type="hidden" id="p1_selectedInvoiceProductId" value="">
+                                        <div id="p1_productSuggestions" class="hidden absolute top-full right-0 left-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-2xl z-50"></div>
+                                    </div>
+
+                                    <div class="min-w-0">
+                                        <label class="block text-slate-700 mb-1 font-bold">السعر:</label>
+                                        <input lang="en" dir="ltr" type="text" inputmode="decimal" id="p1_itemPriceInput" placeholder="0" onfocus="this.select()" oninput="p1_updateLineItemSubtotal()" class="p1_western_num w-full text-center font-extrabold text-[#0284C7] px-2">
+                                    </div>
+
+                                    <div>
+                                        <button type="button" onclick="p1_addItemToCurrentInvoice()" class="p1_add_item w-full p1_btn-glass-emerald flex items-center justify-center gap-1.5">
+                                            <svg class="p1_svg_icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+                                            <span>إضافة</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center justify-between pt-2 border-t border-slate-100 flex-wrap gap-2">
+                                    <span id="p1_itemStockAlert" class="text-slate-700 flex items-center gap-1.5 font-bold">
+                                        <svg class="p1_svg_icon text-[#0284C7]" viewBox="0 0 24 24"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+                                        <span id="p1_itemStockAlertText">المتوفر بالمخزن: 0</span>
+                                    </span>
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-slate-600 font-bold">إجمالي الصنف:</span>
+                                        <span class="font-extrabold text-[#0F172A] bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200 font-mono" id="p1_lineSubtotalPreview">0</span>
+                                    </div>
+                                </div>
                             </div>
 
-                            <div class="min-w-0">
-                                <label class="block text-slate-700 mb-1 font-bold">السعر:</label>
-                                <input lang="en" dir="ltr" type="text" inputmode="decimal" id="p1_itemPriceInput" placeholder="0" onfocus="this.select()" oninput="p1_updateLineItemSubtotal()" class="p1_western_num w-full text-center font-extrabold text-[#0284C7] px-2">
-                            </div>
-
-                            <div>
-                                <button type="button" onclick="p1_addItemToCurrentInvoice()" class="p1_add_item w-full p1_btn-glass-emerald flex items-center justify-center gap-1.5">
-                                    <svg class="p1_svg_icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
-                                    <span>إضافة</span>
-                                </button>
-                            </div>
-                        </div>
-
-                        <div class="flex items-center justify-between pt-2 border-t border-slate-100 flex-wrap gap-2">
-                            <span id="p1_itemStockAlert" class="text-slate-700 flex items-center gap-1.5 font-bold">
-                                <svg class="p1_svg_icon text-[#0284C7]" viewBox="0 0 24 24"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
-                                <span id="p1_itemStockAlertText">المتوفر بالمخزن: 0</span>
-                            </span>
-                            <div class="flex items-center gap-2">
-                                <span class="text-slate-600 font-bold">إجمالي الصنف:</span>
-                                <span class="font-extrabold text-[#0F172A] bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200 font-mono" id="p1_lineSubtotalPreview">0</span>
-                            </div>
-                        </div>
+                        <!-- زر طي/فتح الجزء العلوي بالكامل (الطاولات، الزبون، الباركود) -->
+                        <button type="button" id="p1_posUpperCollapseToggle" class="p1_pos_upper_toggle" aria-expanded="true" aria-controls="p1_posTablesPanel p1_partySelectionCard p1_itemEntryPanel" onclick="p1_togglePosUpperSections()">
+                            <span id="p1_posUpperCollapseLabel">طي الطاولات والزبون والباركود</span>
+                            <svg class="p1_pos_upper_chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                        </button>
 
                         <!-- شبكة الأصناف السريعة للكاشير -->
-                        <div class="pt-3 border-t border-slate-100 space-y-2.5">
+                        <div class="p1_quick_items_section pt-3 border-t border-slate-100 space-y-2.5">
                             <div class="flex items-center justify-between gap-2 flex-wrap">
                                 <span class="font-extrabold text-[#0F172A] flex items-center gap-1.5">
                                     <svg class="p1_svg_icon text-[#0284C7]" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
@@ -583,23 +574,25 @@
                                     </div>
 
                                     <div>
-                                        <label id="p1_paidInputLabel" class="block text-slate-800 mb-1 font-bold">المبلغ المقبوض:</label>
-                                        <input lang="en" type="text" inputmode="decimal" id="p1_invoicePaidAmount" onfocus="this.select()" oninput="p1_updateCalculation()" placeholder="0" class="p1_western_num w-full text-center font-extrabold text-[#0F172A] px-2">
+                                        <label id="p1_paidInputLabel" for="p1_invoicePaidAmount" class="block text-slate-800 mb-1 font-bold">المبلغ المقبوض:</label>
+                                        <input lang="en" type="text" inputmode="decimal" id="p1_invoicePaidAmount" onfocus="this.select()" oninput="p1_updateCalculation()" required class="p1_western_num w-full text-center font-extrabold text-[#0F172A] px-2">
                                     </div>
                                 </div>
 
-                                <!-- أزرار الدفع السريع -->
-                                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
-                                    <span class="text-[#0F172A] font-bold block">دفع سريع:</span>
-                                    <div class="p1_quick_pay">
-                                        <button type="button" onclick="p1_setExactCashPaid()" class="p1_quick_pay_exact">خالص تماماً</button>
-                                        <button type="button" onclick="p1_addQuickCashToPaid(20)" dir="ltr">+20</button>
-                                        <button type="button" onclick="p1_addQuickCashToPaid(50)" dir="ltr">+50</button>
-                                        <button type="button" onclick="p1_addQuickCashToPaid(10)" dir="ltr">+10</button>
-                                        <button type="button" onclick="p1_addQuickCashToPaid(200)" dir="ltr">+200</button>
-                                        <button type="button" onclick="p1_addQuickCashToPaid(100)" dir="ltr">+100</button>
+                                <dl class="p1_checkout_balances" aria-label="ملخص رصيد الزبون" aria-live="polite" aria-atomic="true">
+                                    <div>
+                                        <dt>حاليًا</dt>
+                                        <dd id="p1_balanceCurrent" dir="ltr">0</dd>
                                     </div>
-                                </div>
+                                    <div>
+                                        <dt>الفاتورة</dt>
+                                        <dd id="p1_balanceInvoice" dir="ltr">0</dd>
+                                    </div>
+                                    <div class="p1_checkout_balance_after">
+                                        <dt>الدين المستحق</dt>
+                                        <dd id="p1_balanceAfter" dir="ltr">0</dd>
+                                    </div>
+                                </dl>
 
                                 <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
                                     <span id="p1_diffLabel" class="text-[#0F172A] font-bold">حالة الفاتورة:</span>
@@ -623,7 +616,10 @@
                             </button>
                             <button type="button" onclick="p1_saveCurrentInvoice()" id="p1_btnSaveInvoice" class="p1_btn-glass-emerald flex items-center justify-center gap-2">
                                 <svg class="p1_svg_icon" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-                                <span id="p1_btnSaveInvoiceText" class="text-white">حفظ [F10]</span>
+                                <span id="p1_btnSaveInvoiceText" class="text-white">حفظ</span>
+                            </button>
+                            <button type="button" onclick="p1_fillFullPaymentAmount()" id="p1_btnPayFull" class="p1_btn-glass-soft flex items-center justify-center gap-1.5 font-extrabold" title="تعبئة المبلغ المقبوض بقيمة الصافي للدفع">
+                                <span>دفع كامل</span>
                             </button>
                             <button type="button" onclick="p1_saveCurrentInvoice(true)" class="p1_checkout_print inline-flex items-center justify-center" title="حفظ وطباعة الفاتورة فوراً" aria-label="حفظ وطباعة الفاتورة">
                                 <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
@@ -642,15 +638,13 @@
         <div class="app-modal-card p1_mobile_checkout_modal_card">
             <header class="p1_mobile_checkout_modal_header">
                 <h2 id="p1_mobileCheckoutTitle">تفاصيل الدفع</h2>
-                <button type="button" class="p1_mobile_checkout_close" aria-label="إغلاق تفاصيل الدفع" onclick="p1_closeMobileCheckout()" autofocus>
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
-                </button>
+                <button type="button" class="p1_mobile_checkout_close p1_btn-glass-soft" aria-label="إغلاق تفاصيل الدفع" onclick="p1_closeMobileCheckout()" autofocus>إغلاق</button>
             </header>
             <div id="p1_mobileCheckoutMount"></div>
             <footer class="p1_mobile_checkout_modal_actions">
                 <button type="button" onclick="p1_saveCurrentInvoice()" class="p1_btn-glass-emerald">حفظ</button>
+                <button type="button" onclick="p1_fillFullPaymentAmount()" class="p1_btn-glass-soft">دفع كامل</button>
                 <button type="button" onclick="p1_saveCurrentInvoice(true)" class="p1_btn-glass-soft">طباعة</button>
-                <button type="button" onclick="p1_closeMobileCheckout()" class="p1_btn-glass-soft">إغلاق</button>
             </footer>
         </div>
     </dialog>
@@ -790,7 +784,7 @@
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
             <!-- Supplier & Item Selection -->
             <div class="lg:col-span-7 space-y-4">
-                <div class="app-surface-card space-y-3">
+                <div class="app-surface-card pur_compact_card space-y-2.5">
                     <h3 class="app-mobile-hide-heading font-extrabold text-[#0F172A] border-b border-slate-100 pb-2">بيانات المورد والتاريخ</h3>
                     <div class="pur_supplier_row grid grid-cols-1 md:grid-cols-3 gap-3">
                         <div class="pur_supplier_field md:col-span-2">
@@ -819,7 +813,7 @@
                     </div>
                 </div>
 
-                <div class="app-surface-card space-y-3">
+                <div class="app-surface-card pur_compact_card space-y-2.5">
                     <h3 class="app-mobile-hide-heading font-extrabold text-[#0F172A] border-b border-slate-100 pb-2">إضافة أصناف المشتريات</h3>
                     <div class="grid gap-3">
                         <div class="relative">
@@ -842,7 +836,10 @@
                             </div>
                             <div class="min-w-0 col-span-2 md:col-span-1">
                                 <label for="pur_costInput" class="block text-slate-700 mb-1 font-bold">سعر شراء العبوة</label>
-                                <input lang="en" dir="ltr" type="text" inputmode="decimal" id="pur_costInput" value="" placeholder="0" oninput="delete this.dataset.stockCost; pur_updateItemPreview()" class="p1_western_num w-full h-11 text-center font-extrabold">
+                                <div class="flex items-center gap-2">
+                                    <input lang="en" dir="ltr" type="text" inputmode="decimal" id="pur_costInput" value="" placeholder="0" oninput="delete this.dataset.stockCost; pur_updateItemPreview()" class="p1_western_num flex-1 min-w-0 h-11 text-center font-extrabold">
+                                    <button type="button" onclick="pur_addItem()" class="px-4 h-11 p1_btn-glass-emerald font-bold shrink-0">إضافة</button>
+                                </div>
                             </div>
                         </div>
                         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -850,7 +847,6 @@
                                 <span>الكمية للمخزون <bdi id="pur_stockQtyPreview">1</bdi></span>
                                 <span>تكلفة وحدة المخزون <bdi id="pur_unitCostPreview">0</bdi></span>
                             </div>
-                            <button type="button" onclick="pur_addItem()" class="px-5 h-11 p1_btn-glass-emerald font-bold">إضافة</button>
                         </div>
                     </div>
                 </div>
@@ -858,13 +854,10 @@
 
             <!-- Purchase Cart & Payment -->
             <div class="lg:col-span-5 space-y-4">
-                <div class="app-surface-card space-y-3">
+                <div class="app-surface-card pur_compact_card space-y-2.5">
                     <div class="flex items-center justify-between border-b border-slate-100 pb-2">
                         <h3 class="font-extrabold text-[#0F172A]">أصناف فاتورة المشتريات</h3>
-                        <div class="flex items-center gap-1.5">
-                            <button type="button" id="pur_btnViewTable" onclick="pur_setViewMode('table')" class="px-3 py-1.5 rounded-lg p1_btn-glass-emerald text-xs font-bold">جدول</button>
-                            <button type="button" id="pur_btnViewCards" onclick="pur_setViewMode('cards')" class="px-3 py-1.5 rounded-lg p1_btn-glass-soft text-xs font-bold">بطاقات</button>
-                        </div>
+                        <button type="button" id="pur_btnToggleViewMode" onclick="pur_toggleViewMode()" class="px-3 py-1.5 rounded-lg p1_btn-glass-soft text-xs font-bold">جدول</button>
                     </div>
                     <div id="pur_itemsContainer"></div>
 
@@ -880,12 +873,16 @@
                             </div>
                             <div>
                                 <label for="pur_paidInput" class="block text-slate-700 mb-1 font-bold">المبلغ المدفوع:</label>
-                                <input lang="en" type="text" inputmode="decimal" id="pur_paidInput" value="" placeholder="0" class="p1_western_num w-full h-[42px] px-3 font-extrabold text-center">
+                                <input lang="en" type="text" inputmode="decimal" id="pur_paidInput" value="" placeholder="أدخل المبلغ" oninput="pur_updatePaymentStatusBar()" class="p1_western_num w-full h-[42px] px-3 font-extrabold text-center">
                             </div>
                         </div>
+                        <div id="pur_paymentStatusBar" class="pur_payment_status_bar is-neutral" aria-live="polite">
+                            <span id="pur_paymentStatusText">بانتظار إضافة الأصناف</span>
+                        </div>
                         <input type="text" id="pur_notesInput" placeholder="ملاحظات فاتورة المشتريات..." class="w-full h-[42px] px-3 font-semibold">
-                        <div class="flex items-center gap-2">
-                            <button type="button" onclick="pur_savePurchaseInvoice(false)" class="flex-1 h-11 p1_btn-glass-emerald font-extrabold">حفظ فاتورة المشتريات وترحيل المخزون</button>
+                        <div class="pur_checkout_actions flex items-center gap-2">
+                            <button type="button" onclick="pur_savePurchaseInvoice(false)" class="flex-1 min-w-0 min-h-[44px] h-auto py-2 px-3 p1_btn-glass-emerald font-extrabold text-xs sm:text-sm leading-tight">حفظ فاتورة المشتريات وترحيل المخزون</button>
+                            <button type="button" id="pur_btnPayFull" onclick="pur_fillFullPaymentAmount()" class="p1_btn-glass-soft h-11 px-3.5 rounded-xl font-extrabold text-xs sm:text-sm shrink-0" title="تعبئة المبلغ المدفوع بقيمة الإجمالي">دفع كامل</button>
                             <button type="button" onclick="pur_savePurchaseInvoice(true)" title="حفظ وطباعة فاتورة المشتريات" aria-label="حفظ وطباعة فاتورة المشتريات" class="w-11 h-11 rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 inline-flex items-center justify-center shadow-xs transition shrink-0">
                                 <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
                             </button>
@@ -918,52 +915,35 @@
                     </button>
                     <div id="p2_customerFiltersPanel" class="app-filter-panel">
                         <div class="app-filter-content">
-                            <!-- بطاقات مؤشرات الزبائن والديون وسندات القبض -->
-                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                <!-- 1. إجمالي ديون الزبائن -->
-                                <div class="app-surface-card border-t-4 border-t-rose-500 space-y-1.5">
-                                    <div class="flex items-center justify-between text-[#111827]">
-                                        <span class="text-base font-bold text-[#111827] flex items-center gap-2">
-                                            <svg class="p2_svg_icon text-rose-600" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                                            <span>إجمالي ديون الزبائن:</span>
-                                        </span>
-                                        <span class="text-xs bg-rose-50 text-rose-800 border border-rose-200 px-2.5 py-0.5 rounded-full font-bold">ذمم مدينة</span>
-                                    </div>
-                                    <div id="p2_statTotalCustomerDebt" class="font-extrabold tracking-tight text-rose-700">0</div>
-                                    <div class="text-sm text-slate-600 pt-0.5">
-                                        <span id="p2_statDebtorsCountText">0 زبون عليه دين</span>
-                                    </div>
-                                </div>
-            
-                                <!-- 2. إجمالي سندات القبض المحصلة -->
-                                <div class="app-surface-card border-t-4 border-t-emerald-600 space-y-1.5">
-                                    <div class="flex items-center justify-between text-[#111827]">
-                                        <span class="text-base font-bold text-[#111827] flex items-center gap-2">
-                                            <svg class="p2_svg_icon text-emerald-600" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>
-                                            <span>سندات القبض (اليوم):</span>
-                                        </span>
-                                        <span class="text-xs bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-0.5 rounded-full font-bold">تحصيل الديون</span>
-                                    </div>
-                                    <div id="p2_statTodayReceipts" class="font-extrabold tracking-tight text-emerald-800">0</div>
-                                    <div class="text-sm text-slate-600 pt-0.5">
-                                        <span id="p2_statReceiptsCountText">0 سند قبض مسجل</span>
-                                    </div>
-                                </div>
-            
-                                <!-- 3. عدد الزبائن المسجلين -->
-                                <div class="app-surface-card border-t-4 border-t-teal-600 space-y-1.5">
-                                    <div class="flex items-center justify-between text-[#111827]">
-                                        <span class="text-base font-bold text-[#111827] flex items-center gap-2">
-                                            <svg class="p2_svg_icon text-[#007AFF]" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                                            <span>عدد الزبائن في الدليل:</span>
-                                        </span>
-                                        <span class="text-xs bg-teal-50 text-teal-800 border border-teal-200 px-2.5 py-0.5 rounded-full font-bold">دليل الزبائن</span>
-                                    </div>
-                                    <div id="p2_statCustomersCount" class="font-extrabold tracking-tight text-[#111827]">0</div>
-                                    <div class="text-sm text-slate-600 pt-0.5">
-                                        <span>إجمالي حسابات الزبائن المسجلة</span>
-                                    </div>
-                                </div>
+                            <div class="p2_customer_stats">
+                                <section class="app-surface-card p2_customer_stat_card p2_customer_stat_debt">
+                                    <h3>ديون الزبائن</h3>
+                                    <dl class="p2_customer_stat_metrics">
+                                        <div><dt>إجمالي الدين</dt><dd id="p2_statTotalCustomerDebt" dir="ltr">0</dd></div>
+                                        <div><dt>ديون اليوم الجديدة</dt><dd id="p2_statTodayNewDebt" dir="ltr">0</dd></div>
+                                    </dl>
+                                </section>
+                                <section class="app-surface-card p2_customer_stat_card p2_customer_stat_receipts">
+                                    <h3>سندات القبض</h3>
+                                    <dl class="p2_customer_stat_metrics">
+                                        <div><dt>إجمالي تحصيل الديون</dt><dd id="p2_statTotalCollectedDebt" dir="ltr">0</dd></div>
+                                        <div><dt>مقبوضات اليوم</dt><dd id="p2_statTodayReceipts" dir="ltr">0</dd></div>
+                                    </dl>
+                                </section>
+                                <section class="app-surface-card p2_customer_stat_card">
+                                    <h3>عدد الزبائن</h3>
+                                    <dl class="p2_customer_stat_metrics">
+                                        <div><dt>إجمالي الزبائن</dt><dd id="p2_statCustomersCount" dir="ltr">0</dd></div>
+                                        <div><dt>عليهم ديون</dt><dd id="p2_statDebtorsCountText" dir="ltr">0</dd></div>
+                                    </dl>
+                                </section>
+                                <section class="app-surface-card p2_customer_stat_card p2_customer_stat_credit">
+                                    <h3>أرصدة للزبائن</h3>
+                                    <dl class="p2_customer_stat_metrics">
+                                        <div><dt>إجمالي الرصيد لهم</dt><dd id="p2_statCustomerCredits" dir="ltr">0</dd></div>
+                                        <div><dt>زبائن لهم رصيد</dt><dd id="p2_statCreditCustomersCount" dir="ltr">0</dd></div>
+                                    </dl>
+                                </section>
                             </div>
                             <div class="app-filter-fields">
                                 <div>
@@ -992,9 +972,10 @@
                     <div class="w-full space-y-3">
                         <div class="p2_desktop-card space-y-3 p2_theme-border-emerald">
                             <div class="flex items-center justify-between gap-2.5 flex-wrap">
-                                <div class="relative flex-1 min-w-[200px]">
+                                <div class="p2_customer_search app-search-clear-wrap relative flex-1 min-w-[200px]">
                                     <input type="text" id="p2_customerSearchInput" oninput="p2_searchCustomers()" placeholder="بحث باسم الزبون، رقم الهاتف، أو المنطقة..." class="p2_touch_target w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 pr-10 focus:outline-none focus:border-emerald-500 font-bold">
                                     <svg class="p2_svg_icon absolute right-3 top-3.5 text-slate-500 pointer-events-none" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                                    <button type="button" id="p2_customerSearchClearButton" class="app-search-clear-btn" aria-label="مسح البحث" title="مسح البحث" onclick="window.appClearSearchInput('p2_customerSearchInput')" hidden>×</button>
                                 </div>
                                 <button type="button" onclick="p2_openNewCustomerModal()" class="p2_touch_target px-4 py-2.5 p2_btn-glass-emerald text-white rounded-xl flex items-center gap-2 shadow-xs font-bold shrink-0">
                                     <svg class="p2_svg_icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/></svg>
@@ -1283,12 +1264,12 @@
     <div id="p2_customerQuickModal" class="app-modal-layer p3_top_anchored_modal hidden fixed inset-0 z-[1000] bg-slate-900/50 p-4" onclick="if (event.target === this) p2_closeCustomerQuickModal(); else if (!event.target.closest('#p2_custQuickActions')) document.getElementById('p2_custQuickActions').open = false;">
         <div class="app-modal-card bg-white rounded-2xl shadow-2xl w-full max-w-lg border border-slate-200 p-5 space-y-4">
             <div class="border-b border-slate-100 pb-2.5">
-                <h3 id="p2_custQuickModalTitle" class="font-semibold text-[#0F172A] text-base">تفاصيل الزبون</h3>
+                <h3 id="p2_custQuickModalTitle" class="font-extrabold text-[#0F172A] text-base">تفاصيل الزبون</h3>
             </div>
             <div id="p2_custQuickBody" class="space-y-3"></div>
             <div dir="rtl" class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                 <details id="p2_custQuickActions" class="relative" onkeydown="if (event.key === 'Escape' &amp;&amp; this.open) { event.preventDefault(); event.stopPropagation(); this.open = false; this.querySelector('summary').focus(); }">
-                    <summary class="inline-flex list-none cursor-pointer items-center gap-2 h-[42px] px-4 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white font-semibold transition [&amp;::-webkit-details-marker]:hidden">
+                    <summary class="inline-flex list-none cursor-pointer items-center gap-2 min-h-[42px] px-4 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold transition [&amp;::-webkit-details-marker]:hidden">
                         الإجراءات
                         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                     </summary>
@@ -1299,7 +1280,7 @@
                         <button type="button" onclick="p2_closeCustomerQuickModal(); p2_deleteSelectedCustomer();" class="block w-full rounded-lg px-3 py-2 text-right text-rose-700 hover:bg-rose-50">حذف</button>
                     </div>
                 </details>
-                <button type="button" onclick="p2_closeCustomerQuickModal()" class="h-[42px] px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-semibold transition">إغلاق</button>
+                <button type="button" onclick="p2_closeCustomerQuickModal()" class="min-h-[42px] px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-bold transition">إغلاق</button>
             </div>
         </div>
     </div>
@@ -1308,14 +1289,14 @@
     <div id="p2_supplierQuickModal" class="app-modal-layer p3_top_anchored_modal hidden fixed inset-0 z-[1000] bg-slate-900/50 p-4" onclick="if(event.target===this) p2_closeSupplierQuickModal()">
         <div class="app-modal-card bg-white rounded-2xl shadow-2xl w-full max-w-lg border border-slate-200 p-5 space-y-4">
             <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                <h3 id="p2_supQuickModalTitle" class="font-semibold text-[#0F172A] text-base">تفاصيل المورد</h3>
-                <button type="button" onclick="p2_closeSupplierQuickModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold flex items-center justify-center" aria-label="إغلاق">×</button>
+                <h3 id="p2_supQuickModalTitle" class="font-extrabold text-[#0F172A] text-base">تفاصيل المورد</h3>
+                <button type="button" onclick="p2_closeSupplierQuickModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold flex items-center justify-center" aria-label="إغلاق">×</button>
             </div>
             <div id="p2_supQuickBody" class="space-y-3"></div>
             <div class="pt-3 border-t border-slate-100 flex flex-wrap gap-2">
-                <button type="button" onclick="p2_closeSupplierQuickModal(); p2_openSelectedSupplierDetail();" class="flex-1 h-[42px] px-3 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white font-semibold transition">كشف حساب</button>
-                <button type="button" onclick="p2_closeSupplierQuickModal(); p2_editSelectedSupplier();" class="h-[42px] px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold transition">تعديل</button>
-                <button type="button" onclick="p2_closeSupplierQuickModal(); p2_deleteSelectedSupplier();" class="h-[42px] px-3.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold transition">حذف</button>
+                <button type="button" onclick="p2_closeSupplierQuickModal(); p2_openSelectedSupplierDetail();" class="flex-1 min-h-[42px] px-3 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold transition">كشف حساب</button>
+                <button type="button" onclick="p2_closeSupplierQuickModal(); p2_editSelectedSupplier();" class="min-h-[42px] px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold transition">تعديل</button>
+                <button type="button" onclick="p2_closeSupplierQuickModal(); p2_deleteSelectedSupplier();" class="min-h-[42px] px-3.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold transition">حذف</button>
             </div>
         </div>
     </div>
@@ -1698,16 +1679,16 @@
 
                 <!-- أزرار الإجراءات السريعة للعمال والرواتب -->
                 <div class="p3_hr_action_grid p3_desktop-card mt-1" role="group" aria-label="إجراءات العمال">
-                    <button type="button" onclick="p3_openNewEmployeeModal()" class="w-full h-11 p3_btn-solid-purple text-white font-bold px-4 rounded-xl flex items-center justify-center gap-1.5 shadow-xs">
+                    <button type="button" onclick="p3_openNewEmployeeModal()" class="w-full h-11 p1_btn-glass-blue text-white font-bold px-4 rounded-xl flex items-center justify-center gap-1.5 shadow-xs">
                         <span>+ إضافة عامل</span>
                     </button>
-                    <button type="button" onclick="p3_openSalaryModal()" class="w-full h-11 p3_btn-glass-emerald font-bold px-4 rounded-xl flex items-center justify-center gap-1.5 shadow-xs">
+                    <button type="button" onclick="p3_openSalaryModal()" class="w-full h-11 p1_btn-glass-soft font-bold px-4 rounded-xl flex items-center justify-center gap-1.5 transition">
                         <span>صرف راتب / سلفة</span>
                     </button>
-                    <button type="button" onclick="p3_openWorkerConsumptionModal()" class="w-full h-11 px-4 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold flex items-center justify-center shadow-2xs transition">
+                    <button type="button" onclick="p3_openWorkerConsumptionModal()" class="w-full h-11 p1_btn-glass-soft font-bold px-4 rounded-xl flex items-center justify-center transition">
                         <span>صرف مشروبات / أكل</span>
                     </button>
-                    <button type="button" onclick="p3_openWorkerLeaveModal()" class="w-full h-11 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 font-bold flex items-center justify-center shadow-2xs transition">
+                    <button type="button" onclick="p3_openWorkerLeaveModal()" class="w-full h-11 p1_btn-glass-soft font-bold px-4 rounded-xl flex items-center justify-center transition">
                         <span>تسجيل إجازة / غياب</span>
                     </button>
                 </div>
@@ -2393,14 +2374,14 @@
         <div id="p3_productDetailsModal" class="app-modal-layer p3_top_anchored_modal hidden fixed inset-0 z-[1000] bg-slate-900/50 p-4" onclick="if(event.target===this) p3_closeProductDetailsModal()">
             <div class="app-modal-card bg-white rounded-2xl shadow-2xl w-full max-w-lg border border-slate-200 p-5 space-y-4">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                    <h3 id="p3_prodDetailsModalTitle" class="font-semibold text-[#0F172A] text-base">تفاصيل الصنف</h3>
-                    <button type="button" onclick="p3_closeProductDetailsModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold flex items-center justify-center" aria-label="إغلاق">×</button>
+                    <h3 id="p3_prodDetailsModalTitle" class="font-extrabold text-[#0F172A] text-base">تفاصيل الصنف</h3>
+                    <button type="button" onclick="p3_closeProductDetailsModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold flex items-center justify-center" aria-label="إغلاق">×</button>
                 </div>
                 <div id="p3_prodDetailsBody" class="space-y-3"></div>
                 <div class="pt-3 border-t border-slate-100 flex flex-wrap gap-2">
-                    <button type="button" onclick="p3_editProductFromDetailsModal()" class="flex-1 h-[42px] px-3 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white font-semibold transition">تعديل</button>
-                    <button type="button" onclick="p3_damagedProductFromDetailsModal()" class="h-[42px] px-3.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-semibold transition">تسجيل تالف</button>
-                    <button type="button" onclick="p3_deleteProductFromDetailsModal()" class="h-[42px] px-3.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold transition">حذف</button>
+                    <button type="button" onclick="p3_editProductFromDetailsModal()" class="flex-1 min-h-[42px] px-3 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold transition">تعديل</button>
+                    <button type="button" onclick="p3_damagedProductFromDetailsModal()" class="min-h-[42px] px-3.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold transition">تسجيل تالف</button>
+                    <button type="button" onclick="p3_deleteProductFromDetailsModal()" class="min-h-[42px] px-3.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold transition">حذف</button>
                 </div>
             </div>
         </div>
@@ -2409,13 +2390,13 @@
         <div id="p3_salaryDetailsModal" class="app-modal-layer p3_top_anchored_modal hidden fixed inset-0 z-[1000] bg-slate-900/50 p-4" onclick="if(event.target===this) p3_closeSalaryDetailsModal()">
             <div class="app-modal-card bg-white rounded-2xl shadow-2xl w-full max-w-lg border border-slate-200 p-5 space-y-4">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                    <h3 id="p3_salDetailsModalTitle" class="font-semibold text-[#0F172A] text-base">تفاصيل الدفعة</h3>
-                    <button type="button" onclick="p3_closeSalaryDetailsModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold flex items-center justify-center" aria-label="إغلاق">×</button>
+                    <h3 id="p3_salDetailsModalTitle" class="font-extrabold text-[#0F172A] text-base">تفاصيل الدفعة</h3>
+                    <button type="button" onclick="p3_closeSalaryDetailsModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold flex items-center justify-center" aria-label="إغلاق">×</button>
                 </div>
                 <div id="p3_salDetailsBody" class="space-y-3"></div>
                 <div class="pt-3 border-t border-slate-100 flex flex-wrap gap-2">
-                    <button type="button" onclick="p3_editSalaryFromDetailsModal()" class="flex-1 h-[42px] px-3 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white font-semibold transition">تعديل</button>
-                    <button type="button" onclick="p3_deleteSalaryFromDetailsModal()" class="h-[42px] px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold transition">حذف</button>
+                    <button type="button" onclick="p3_editSalaryFromDetailsModal()" class="flex-1 min-h-[42px] px-3 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold transition">تعديل</button>
+                    <button type="button" onclick="p3_deleteSalaryFromDetailsModal()" class="min-h-[42px] px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold transition">حذف</button>
                 </div>
             </div>
         </div>
@@ -2433,24 +2414,56 @@
                     <div id="p3_expenseFiltersPanel" class="app-filter-panel">
                         <div class="app-filter-content">
                             <!-- KPI Summary -->
-                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                <div class="app-surface-card border-t-4 border-t-rose-500 space-y-1">
-                                    <span class="text-sm font-bold text-slate-700">إجمالي المصاريف (المصفاة):</span>
-                                    <div id="p3_expTotalFiltered" class="font-extrabold text-rose-700 text-xl font-mono" lang="en">0</div>
-                                </div>
-                                <div class="app-surface-card border-t-4 border-t-[#0284C7] space-y-1">
-                                    <span class="text-sm font-bold text-slate-700">مصاريف اليوم:</span>
-                                    <div id="p3_expTotalToday" class="font-extrabold text-[#0284C7] text-xl font-mono" lang="en">0</div>
-                                </div>
-                                <div class="app-surface-card border-t-4 border-t-slate-500 space-y-1">
-                                    <span class="text-sm font-bold text-slate-700">عدد القيود:</span>
-                                    <div id="p3_expCountFiltered" class="font-extrabold text-slate-800 text-xl font-mono" lang="en">0</div>
-                                </div>
+                            <div class="p3_exp_stats">
+                                <section class="app-surface-card p2_customer_stat_card p2_customer_stat_debt">
+                                    <h3>ملخص المصاريف</h3>
+                                    <dl class="p2_customer_stat_metrics">
+                                        <div>
+                                            <dt>إجمالي المصاريف (المصفاة)</dt>
+                                            <dd id="p3_expTotalFiltered" dir="ltr" lang="en">0</dd>
+                                        </div>
+                                        <div>
+                                            <dt>مصاريف اليوم</dt>
+                                            <dd id="p3_expTotalToday" dir="ltr" lang="en">0</dd>
+                                        </div>
+                                    </dl>
+                                </section>
+                                <section class="app-surface-card p2_customer_stat_card p2_customer_stat_receipts">
+                                    <h3>القيود والشهر</h3>
+                                    <dl class="p2_customer_stat_metrics">
+                                        <div>
+                                            <dt>عدد القيود</dt>
+                                            <dd id="p3_expCountFiltered" dir="ltr" lang="en">0</dd>
+                                        </div>
+                                        <div>
+                                            <dt>مصاريف الشهر</dt>
+                                            <dd id="p3_expTotalMonth" dir="ltr" lang="en">0</dd>
+                                        </div>
+                                    </dl>
+                                </section>
                             </div>
-                            <div class="app-expense-filters grid grid-cols-1 sm:grid-cols-3 gap-2">
-                                <input type="text" id="p3_expSearchInput" aria-label="بحث في المصاريف" oninput="p3_renderExpensesList()" placeholder="بحث في المصاريف..." class="h-[40px] px-3 font-semibold">
-                                <input type="date" lang="en" dir="ltr" id="p3_expDateFrom" onchange="p3_renderExpensesList()" class="h-[40px] px-2.5 font-semibold" title="من تاريخ" aria-label="من تاريخ">
-                                <input type="date" lang="en" dir="ltr" id="p3_expDateTo" onchange="p3_renderExpensesList()" class="h-[40px] px-2.5 font-semibold" title="إلى تاريخ" aria-label="إلى تاريخ">
+                            <div class="app-surface-card pur_compact_card space-y-2.5">
+                                <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+                                    <div class="md:col-span-7 app-search-clear-wrap relative">
+                                        <input type="text" id="p3_expSearchInput" aria-label="بحث في المصاريف" oninput="p3_renderExpensesList()" placeholder="بحث في المصاريف..." class="w-full h-11 px-3 font-bold">
+                                        <button type="button" onclick="window.appClearSearchInput('p3_expSearchInput')" class="app-search-clear-btn" title="مسح" aria-label="مسح">×</button>
+                                    </div>
+                                    <div class="md:col-span-5 app-filter-periods flex items-center gap-2">
+                                        <button type="button" id="p3_expBtnAll" onclick="p3_setExpDateMode('all')" class="p4_btn_primary px-3">الكل</button>
+                                        <button type="button" id="p3_expBtnToday" onclick="p3_setExpDateMode('today')" class="p4_btn_secondary px-3">اليوم</button>
+                                        <button type="button" id="p3_expBtnCustom" onclick="p3_setExpDateMode('custom')" class="p4_btn_secondary px-3">فترة مخصصة</button>
+                                    </div>
+                                </div>
+                                <div id="p3_expCustomRangeContainer" class="hidden grid grid-cols-2 gap-2 pt-1">
+                                    <div class="min-w-0">
+                                        <label for="p3_expDateFrom" class="block mb-1 text-xs sm:text-sm font-bold">من:</label>
+                                        <input type="date" lang="en" dir="ltr" id="p3_expDateFrom" onchange="p3_renderExpensesList()" class="w-full h-[40px] px-2.5 font-semibold" title="من تاريخ" aria-label="من تاريخ">
+                                    </div>
+                                    <div class="min-w-0">
+                                        <label for="p3_expDateTo" class="block mb-1 text-xs sm:text-sm font-bold">إلى:</label>
+                                        <input type="date" lang="en" dir="ltr" id="p3_expDateTo" onchange="p3_renderExpensesList()" class="w-full h-[40px] px-2.5 font-semibold" title="إلى تاريخ" aria-label="إلى تاريخ">
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -2463,7 +2476,7 @@
                 </div>
 
                 <!-- Filterable Expenses Table -->
-                <div class="app-surface-card space-y-3">
+                <div class="app-surface-card pur_compact_card space-y-2.5">
                     <div class="app-sticky-toolbar flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
                         <h3 class="font-extrabold text-[#0F172A]">سجل المصاريف</h3>
                     </div>
@@ -2539,29 +2552,44 @@
             </button>
             <div id="p4_invFiltersPanel" class="app-filter-panel">
                 <div class="app-filter-content space-y-3">
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div class="app-surface-card space-y-1 border-t-4 border-t-sky-600">
-                            <span class="text-xs font-bold text-slate-600">عدد الفواتير</span>
-                            <div id="p4_invStatCount" class="text-2xl font-extrabold text-sky-700 font-mono">0</div>
-                        </div>
-                        <div class="app-surface-card space-y-1 border-t-4 border-t-emerald-600">
-                            <span class="text-xs font-bold text-slate-600">إجمالي الفواتير</span>
-                            <div id="p4_invStatTotal" class="text-2xl font-extrabold text-emerald-700 font-mono">0</div>
-                        </div>
-                        <div class="app-surface-card space-y-1 border-t-4 border-t-rose-500">
-                            <span class="text-xs font-bold text-slate-600">المتبقي / الآجل</span>
-                            <div id="p4_invStatRemaining" class="text-2xl font-extrabold text-rose-600 font-mono">0</div>
-                        </div>
+                    <div class="p4_inv_stats">
+                        <section class="app-surface-card p2_customer_stat_card p2_customer_stat_receipts">
+                            <h3>ملخص الفواتير</h3>
+                            <dl class="p2_customer_stat_metrics">
+                                <div>
+                                    <dt>عدد الفواتير</dt>
+                                    <dd id="p4_invStatCount" dir="ltr" lang="en">0</dd>
+                                </div>
+                                <div>
+                                    <dt>إجمالي الفواتير</dt>
+                                    <dd id="p4_invStatTotal" dir="ltr" lang="en">0</dd>
+                                </div>
+                            </dl>
+                        </section>
+
+                        <section class="app-surface-card p2_customer_stat_card p2_customer_stat_credit">
+                            <h3>المدفوع والمتبقي</h3>
+                            <dl class="p2_customer_stat_metrics">
+                                <div>
+                                    <dt>المدفوع / المحصّل</dt>
+                                    <dd id="p4_invStatPaid" dir="ltr" lang="en">0</dd>
+                                </div>
+                                <div>
+                                    <dt>المتبقي / الآجل</dt>
+                                    <dd id="p4_invStatRemaining" class="!text-rose-600" dir="ltr" lang="en">0</dd>
+                                </div>
+                            </dl>
+                        </section>
                     </div>
 
-                    <div class="app-surface-card space-y-3">
+                    <div class="app-surface-card pur_compact_card space-y-2.5">
                         <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
                             <div class="md:col-span-6 app-search-clear-wrap relative">
-                                <input type="text" id="p4_invSearchInput" oninput="p4_renderInvoicesStandalone()" placeholder="بحث باسم الطرف أو الصنف..." class="w-full h-11 px-3 font-bold">
+                                <input type="text" id="p4_invSearchInput" oninput="p4_onInvFilterChange()" placeholder="بحث باسم الطرف أو الصنف..." class="w-full h-11 px-3 font-bold">
                                 <button type="button" onclick="window.appClearSearchInput('p4_invSearchInput')" class="app-search-clear-btn" title="مسح" aria-label="مسح">×</button>
                             </div>
                             <div class="md:col-span-3">
-                                <select id="p4_invTypeFilter" onchange="p4_renderInvoicesStandalone()" class="w-full h-11 px-3 font-bold">
+                                <select id="p4_invTypeFilter" onchange="p4_onInvFilterChange()" class="w-full h-11 px-3 font-bold">
                                     <option value="all">الكل</option>
                                     <option value="sale">بيع</option>
                                     <option value="purchase">شراء</option>
@@ -2577,11 +2605,11 @@
                         <div id="p4_invCustomRangeContainer" class="hidden grid grid-cols-2 gap-2 pt-1">
                             <div class="min-w-0">
                                 <label for="p4_invStartDate" class="block mb-1 text-xs sm:text-sm font-bold">من:</label>
-                                <input type="date" lang="en" dir="ltr" id="p4_invStartDate" onchange="p4_renderInvoicesStandalone()" class="w-full">
+                                <input type="date" lang="en" dir="ltr" id="p4_invStartDate" onchange="p4_onInvFilterChange()" class="w-full">
                             </div>
                             <div class="min-w-0">
                                 <label for="p4_invEndDate" class="block mb-1 text-xs sm:text-sm font-bold">إلى:</label>
-                                <input type="date" lang="en" dir="ltr" id="p4_invEndDate" onchange="p4_renderInvoicesStandalone()" class="w-full">
+                                <input type="date" lang="en" dir="ltr" id="p4_invEndDate" onchange="p4_onInvFilterChange()" class="w-full">
                             </div>
                         </div>
                     </div>
@@ -2618,6 +2646,7 @@
                     <tbody id="p4_todayInvoicesLogBody"></tbody>
                 </table>
             </div>
+            <nav id="p4_invPaginationBar" class="p4_inv_pagination hidden" aria-label="ترقيم صفحات سجل الفواتير"></nav>
         </div>
     </div>
 
@@ -2658,10 +2687,61 @@
         <main id="p4_mainDesktopWorkspace" class="flex-1 p-4 md:p-6 space-y-5">
 
             <!-- ======================= 1. التقارير وقائمة الدخل ======================= -->
-            <section id="p4_tab-reports" class="space-y-5">
-                <div class="p4_surface_card flex flex-wrap items-center justify-between gap-2">
-                    <h2>التقارير المالية</h2>
-                    <p id="p4_reportFilterLabel" class="text-sm font-semibold text-slate-600">حركة اليوم</p>
+            <section id="p4_tab-reports" class="space-y-4">
+                <span id="p4_reportFilterLabel" class="hidden">حركة اليوم</span>
+
+                <div class="app-filter-accordion">
+                    <button type="button" class="app-filter-toggle" aria-expanded="false" aria-controls="p4_reportKpiPanel" onclick="this.setAttribute('aria-expanded', String(this.getAttribute('aria-expanded') !== 'true'))">
+                        <span>ملخص الأرباح والمبيعات</span>
+                        <svg class="app-filter-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                    </button>
+                    <div id="p4_reportKpiPanel" class="app-filter-panel">
+                        <div class="app-filter-content">
+                            <div class="p4_rep_stats">
+                                <section class="app-surface-card p2_customer_stat_card p2_customer_stat_credit">
+                                    <h3>المبيعات والتكلفة</h3>
+                                    <dl class="p2_customer_stat_metrics">
+                                        <div onclick="p4_openReportKpiModal('sales')" class="cursor-pointer">
+                                            <dt>إجمالي المبيعات</dt>
+                                            <dd id="p4_repTotalSales" dir="ltr" lang="en">0</dd>
+                                        </div>
+                                        <div onclick="p4_openReportKpiModal('cogs')" class="cursor-pointer">
+                                            <dt>تكلفة المباع (COGS)</dt>
+                                            <dd id="p4_repTotalCOGS" dir="ltr" lang="en">0</dd>
+                                        </div>
+                                    </dl>
+                                </section>
+
+                                <section class="app-surface-card p2_customer_stat_card p2_customer_stat_receipts">
+                                    <h3>الأرباح</h3>
+                                    <dl class="p2_customer_stat_metrics">
+                                        <div onclick="p4_openReportKpiModal('gross_profit')" class="cursor-pointer">
+                                            <dt>مجمل الربح التجاري</dt>
+                                            <dd id="p4_repGrossProfit" dir="ltr" lang="en">+0</dd>
+                                        </div>
+                                        <div onclick="p4_openReportKpiModal('net_profit')" class="cursor-pointer">
+                                            <dt>صافي الربح الحقيقي</dt>
+                                            <dd id="p4_repNetIncome" dir="ltr" lang="en">+0</dd>
+                                        </div>
+                                    </dl>
+                                </section>
+
+                                <section class="app-surface-card p2_customer_stat_card p2_customer_stat_debt">
+                                    <h3>الآجل والفواتير</h3>
+                                    <dl class="p2_customer_stat_metrics">
+                                        <div onclick="p4_openReportKpiModal('period_debt')" class="cursor-pointer">
+                                            <dt>ديون الفترة الآجلة</dt>
+                                            <dd id="p4_repPeriodDebt" dir="ltr" lang="en">0</dd>
+                                        </div>
+                                        <div>
+                                            <dt>عدد الفواتير</dt>
+                                            <dd id="p4_repInvoicesCount" class="!text-slate-800" dir="ltr" lang="en">0</dd>
+                                        </div>
+                                    </dl>
+                                </section>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <div id="p4_reportTabs" role="tablist" aria-label="أقسام التقارير المالية">
@@ -2669,90 +2749,25 @@
                     <button type="button" role="tab" id="p4_report_tab_cash" data-p4-report-tab="cash" aria-controls="p4_report_panel_cash" aria-selected="false" tabindex="-1">ملخص النقد فقط</button>
                 </div>
 
-
-                <div class="app-filter-accordion">
-                    <button type="button" class="app-filter-toggle" aria-expanded="false" aria-controls="p4_reportFiltersPanel" onclick="this.setAttribute('aria-expanded', String(this.getAttribute('aria-expanded') !== 'true'))">
-                        <span>فترة التقارير</span>
-                        <svg class="app-filter-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-                    </button>
-                    <div id="p4_reportFiltersPanel" class="app-filter-panel">
-                        <div class="app-filter-content">
-                            <div class="app-filter-periods flex flex-wrap items-center gap-2" role="group" aria-label="فترة التقرير">
-                                <button type="button" id="p4_repBtnToday" onclick="p4_setReportPeriod('today')" class="p4_btn_primary px-4">اليوم</button>
-                                <button type="button" id="p4_repBtnCustom" onclick="p4_setReportPeriod('custom')" class="p4_btn_secondary px-4">فترة مخصصة</button>
-                                <button type="button" id="p4_repBtnAll" onclick="p4_setReportPeriod('all')" class="p4_btn_secondary px-4">الكل (جميع الفترات)</button>
-                            </div>
-                            <div id="p4_reportCustomRangeContainer" class="hidden p4_surface_card grid grid-cols-2 gap-2 md:gap-4">
-                                <div class="min-w-0">
-                                    <label for="p4_repStartDate" class="block mb-1 text-xs sm:text-sm font-bold">من:</label>
-                                    <input type="date" lang="en" dir="ltr" id="p4_repStartDate" onchange="p4_updateReportData()" class="w-full">
-                                </div>
-                                <div class="min-w-0">
-                                    <label for="p4_repEndDate" class="block mb-1 text-xs sm:text-sm font-bold">إلى:</label>
-                                    <input type="date" lang="en" dir="ltr" id="p4_repEndDate" onchange="p4_updateReportData()" class="w-full">
-                                </div>
-                            </div>
+                <div class="space-y-3">
+                    <div class="app-filter-periods flex flex-wrap items-center gap-2" role="group" aria-label="فترة التقرير">
+                        <button type="button" id="p4_repBtnToday" onclick="p4_setReportPeriod('today')" class="p4_btn_primary px-4">اليوم</button>
+                        <button type="button" id="p4_repBtnCustom" onclick="p4_setReportPeriod('custom')" class="p4_btn_secondary px-4">فترة مخصصة</button>
+                        <button type="button" id="p4_repBtnAll" onclick="p4_setReportPeriod('all')" class="p4_btn_secondary px-4">الكل (جميع الفترات)</button>
+                    </div>
+                    <div id="p4_reportCustomRangeContainer" class="hidden p4_surface_card grid grid-cols-2 gap-2 md:gap-4">
+                        <div class="min-w-0">
+                            <label for="p4_repStartDate" class="block mb-1 text-xs sm:text-sm font-bold">من:</label>
+                            <input type="date" lang="en" dir="ltr" id="p4_repStartDate" onchange="p4_updateReportData()" class="w-full">
+                        </div>
+                        <div class="min-w-0">
+                            <label for="p4_repEndDate" class="block mb-1 text-xs sm:text-sm font-bold">إلى:</label>
+                            <input type="date" lang="en" dir="ltr" id="p4_repEndDate" onchange="p4_updateReportData()" class="w-full">
                         </div>
                     </div>
                 </div>
 
                 <section id="p4_report_panel_summary" role="tabpanel" aria-labelledby="p4_report_tab_summary" tabindex="0" class="space-y-5">
-                    <!-- بطاقات المؤشرات الرئيسية -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                        <div onclick="p4_openReportKpiModal('sales')" class="p4_surface_card cursor-pointer space-y-1.5 border-t-4 border-t-emerald-600">
-                            <div class="flex items-center justify-between">
-                                <span class="text-sm font-bold text-slate-700">إجمالي المبيعات</span>
-                                <span class="px-2.5 py-0.5 rounded-lg p4_badge_success text-xs">الإيراد</span>
-                            </div>
-                            <div id="p4_repTotalSales" class="p4_kpi_value text-emerald-700">0</div>
-                            <p class="text-sm text-slate-600">إيراد المبيعات بالفترة</p>
-                        </div>
-
-                        <div onclick="p4_openReportKpiModal('cogs')" class="p4_surface_card cursor-pointer space-y-1.5 border-t-4 border-t-sky-600">
-                            <div class="flex items-center justify-between">
-                                <span class="text-sm font-bold text-slate-700">تكلفة المباع (COGS)</span>
-                                <span class="px-2.5 py-0.5 rounded-lg p4_badge_sky text-xs">التكلفة</span>
-                            </div>
-                            <div id="p4_repTotalCOGS" class="p4_kpi_value text-sky-700">0</div>
-                            <p class="text-sm text-slate-600">تكلفة شراء الأصناف المباعة</p>
-                        </div>
-
-                        <div onclick="p4_openReportKpiModal('gross_profit')" class="p4_surface_card cursor-pointer space-y-1.5 border-t-4 border-t-sky-500">
-                            <div class="flex items-center justify-between">
-                                <span class="text-sm font-bold text-slate-700">مجمل الربح التجاري</span>
-                                <span class="px-2.5 py-0.5 rounded-lg p4_badge_sky text-xs">الهامش</span>
-                            </div>
-                            <div id="p4_repGrossProfit" class="p4_kpi_value text-sky-800">+0</div>
-                            <p class="text-sm text-slate-600">قبل المصروفات والتالف والرواتب</p>
-                        </div>
-
-                        <div onclick="p4_openReportKpiModal('net_profit')" class="p4_surface_card cursor-pointer space-y-1.5 border-t-4 border-t-emerald-500">
-                            <div class="flex items-center justify-between">
-                                <span class="text-sm font-bold text-slate-700">صافي الربح الحقيقي</span>
-                                <span class="px-2.5 py-0.5 rounded-lg p4_badge_success text-xs">قائمة الدخل</span>
-                            </div>
-                            <div id="p4_repNetIncome" class="p4_kpi_value text-emerald-700">+0</div>
-                            <p class="text-sm text-slate-600">بعد خصم النفقات والهالك والرواتب</p>
-                        </div>
-
-                        <div onclick="p4_openReportKpiModal('period_debt')" class="p4_surface_card cursor-pointer space-y-1.5 border-t-4 border-t-amber-500">
-                            <div class="flex items-center justify-between">
-                                <span class="text-sm font-bold text-slate-700">ديون الفترة الآجلة</span>
-                                <span class="px-2.5 py-0.5 rounded-lg p4_badge_warning text-xs">آجل</span>
-                            </div>
-                            <div id="p4_repPeriodDebt" class="p4_kpi_value text-amber-700">0</div>
-                            <p class="text-sm text-slate-600">المبالغ المتبقية كدين بالفترة</p>
-                        </div>
-
-                        <div class="p4_surface_card p4_kpi_readonly space-y-1.5 border-t-4 border-t-slate-500">
-                            <div class="flex items-center justify-between">
-                                <span class="text-sm font-semibold text-slate-700">عدد الفواتير</span>
-                                <span class="px-2.5 py-0.5 rounded-lg p4_badge_sky text-xs">الفترة</span>
-                            </div>
-                            <div id="p4_repInvoicesCount" class="p4_kpi_value text-slate-800">0</div>
-                            <p class="text-sm text-slate-600">إجمالي عدد الفواتير بالفترة</p>
-                        </div>
-                    </div>
 
                     <!-- قائمة الدخل والمحافظ -->
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -2915,30 +2930,35 @@
                     <div id="p4_partnerFiltersPanel" class="app-filter-panel">
                         <div class="app-filter-content">
                             <!-- ملخص الشركاء والأرباح -->
-                            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                                <div class="p4_surface_card space-y-1 border-t-4 border-t-sky-600">
-                                    <span class="text-sm font-bold text-slate-700 block">عدد الشركاء المسجلين</span>
-                                    <div id="p4_statPartnersCount" class="p4_kpi_value text-sky-700">0</div>
-                                    <p class="text-sm text-slate-600">إجمالي حصص الملكية: <strong id="p4_statSharesTotal">0%</strong></p>
-                                </div>
+                            <div class="p4_partner_stats">
+                                <section class="app-surface-card p2_customer_stat_card p2_customer_stat_receipts">
+                                    <h3>الشركاء وصافي الربح</h3>
+                                    <dl class="p2_customer_stat_metrics">
+                                        <div>
+                                            <dt>عدد الشركاء المسجلين</dt>
+                                            <dd id="p4_statPartnersCount" dir="ltr" lang="en">0</dd>
+                                            <p class="p4_partner_stat_sub">الملكية: <strong id="p4_statSharesTotal" dir="ltr" lang="en">0%</strong></p>
+                                        </div>
+                                        <div>
+                                            <dt>صافي الربح التراكمي القابل للتوزيع</dt>
+                                            <dd id="p4_statDistributableProfit" dir="ltr" lang="en">0</dd>
+                                        </div>
+                                    </dl>
+                                </section>
 
-                                <div class="p4_surface_card space-y-1 border-t-4 border-t-emerald-600">
-                                    <span class="text-sm font-bold text-slate-700 block">صافي الربح التراكمي القابل للتوزيع</span>
-                                    <div id="p4_statDistributableProfit" class="p4_kpi_value text-emerald-700">0</div>
-                                    <p class="text-sm text-slate-600">محسوب تلقائياً من العمليات</p>
-                                </div>
-
-                                <div class="p4_surface_card space-y-1 border-t-4 border-t-amber-500">
-                                    <span class="text-sm font-bold text-slate-700 block">إجمالي مسحوبات الشركاء</span>
-                                    <div id="p4_statPartnersDrawn" class="p4_kpi_value text-amber-700">0</div>
-                                    <p class="text-sm text-slate-600">المبالغ المصروفة للشركاء</p>
-                                </div>
-
-                                <div class="p4_surface_card space-y-1 border-t-4 border-t-sky-500">
-                                    <span class="text-sm font-bold text-slate-700 block">المتبقي المستحق للشركاء</span>
-                                    <div id="p4_statPartnersRemaining" class="p4_kpi_value text-sky-800">0</div>
-                                    <p class="text-sm text-slate-600">رصيد الأرباح غير المسحوبة</p>
-                                </div>
+                                <section class="app-surface-card p2_customer_stat_card p2_customer_stat_credit">
+                                    <h3>المسحوبات والمستحقات</h3>
+                                    <dl class="p2_customer_stat_metrics">
+                                        <div>
+                                            <dt>إجمالي مسحوبات الشركاء</dt>
+                                            <dd id="p4_statPartnersDrawn" dir="ltr" lang="en">0</dd>
+                                        </div>
+                                        <div>
+                                            <dt id="p4_statPartnersRemainingLabel">أرباح متبقية للشركاء</dt>
+                                            <dd id="p4_statPartnersRemaining" class="p4_partner_rem_pos" dir="ltr" lang="en">0</dd>
+                                        </div>
+                                    </dl>
+                                </section>
                             </div>
                         </div>
                     </div>
@@ -2994,22 +3014,27 @@
                                     <input type="text" inputmode="decimal" id="p4_partnerShareInput" placeholder="0" class="p1_western_num w-full">
                                 </div>
                             </div>
-                            <div class="grid grid-cols-2 gap-[10px]">
-                                <div class="min-w-0">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-[10px] items-end">
+                                <div id="p4_partnerCapitalCol" class="min-w-0 sm:col-span-2">
                                     <label for="p4_partnerCapitalInput" class="block mb-1 font-semibold">رأس المال المدفوع</label>
                                     <input type="text" inputmode="decimal" id="p4_partnerCapitalInput" placeholder="0" class="p1_western_num w-full">
                                 </div>
-                                <div class="min-w-0">
-                                    <label for="p4_partnerNotesInput" class="block mb-1 font-semibold">ملاحظات</label>
-                                    <input type="text" id="p4_partnerNotesInput" placeholder="ملاحظات إضافية أو شروط الاتفاق" class="w-full">
+                                <div id="p4_partnerWorkerLinkBox" class="hidden min-w-0">
+                                    <span class="block mb-1 font-semibold text-xs text-slate-600">الربط الوظيفي</span>
+                                    <div id="p4_partnerWorkerLinkBadge" class="p4_partner_worker_badge" aria-readonly="true"></div>
                                 </div>
+                                <input type="hidden" id="p4_partnerWorkerIdInput" value="">
+                            </div>
+                            <div class="w-full">
+                                <label for="p4_partnerNotesInput" class="block mb-1 font-semibold">ملاحظات</label>
+                                <input type="text" id="p4_partnerNotesInput" placeholder="ملاحظات إضافية أو شروط الاتفاق" class="w-full">
                             </div>
                         </div>
                         <div class="pt-3 border-t border-slate-100 flex flex-wrap gap-2">
                             <button type="button" onclick="p4_savePartner()" class="flex-1 h-[42px] px-4 rounded-xl p4_btn_primary font-semibold">
                                 <span id="p4_savePartnerBtnText">حفظ بيانات الشريك</span>
                             </button>
-                            <button type="button" onclick="p4_resetPartnerForm()" class="h-[42px] px-4 rounded-xl p4_btn_secondary font-semibold">تفريغ</button>
+                            <button type="button" onclick="p4_closePartnerFormModal()" class="h-[42px] px-4 rounded-xl p4_btn_secondary font-semibold">إلغاء</button>
                         </div>
                     </div>
                 </div>
@@ -3018,15 +3043,15 @@
                 <div id="p4_partnerDetailsModal" class="app-modal-layer p3_top_anchored_modal hidden fixed inset-0 z-[1000] bg-slate-900/50 p-4" onclick="if(event.target===this) p4_closePartnerDetailsModal()">
                     <div class="app-modal-card bg-white rounded-2xl shadow-2xl w-full max-w-lg border border-slate-200 p-5 space-y-4">
                         <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                            <h3 id="p4_ptDetailsModalTitle" class="font-semibold text-[#0F172A] text-base">تفاصيل الشريك</h3>
-                            <button type="button" onclick="p4_closePartnerDetailsModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold flex items-center justify-center" aria-label="إغلاق">×</button>
+                            <h3 id="p4_ptDetailsModalTitle" class="font-extrabold text-[#0F172A] text-base">تفاصيل الشريك</h3>
+                            <button type="button" onclick="p4_closePartnerDetailsModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold flex items-center justify-center" aria-label="إغلاق">×</button>
                         </div>
                         <div id="p4_ptDetailsBody" class="space-y-3"></div>
-                        <div class="pt-3 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-2">
-                            <button type="button" onclick="p4_closePartnerDetailsModal(); p4_withdrawSelectedPartner();" class="h-[42px] px-3 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white font-semibold transition">صرف أرباح</button>
-                            <button type="button" onclick="p4_closePartnerDetailsModal(); p4_historySelectedPartner();" class="h-[42px] px-3 rounded-xl bg-sky-50 hover:bg-sky-100 text-[#0284C7] border border-sky-200 font-semibold transition">سجل المسحوبات</button>
-                            <button type="button" onclick="p4_closePartnerDetailsModal(); p4_editSelectedPartner();" class="h-[42px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold transition">تعديل</button>
-                            <button type="button" onclick="p4_closePartnerDetailsModal(); p4_deleteSelectedPartner();" class="h-[42px] px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold transition">حذف</button>
+                        <div class="pt-3 border-t border-slate-100 flex flex-wrap gap-2">
+                            <button type="button" onclick="p4_closePartnerDetailsModal(); p4_withdrawSelectedPartner();" class="flex-1 min-w-fit min-h-[42px] px-3.5 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold transition">صرف أرباح</button>
+                            <button type="button" onclick="p4_closePartnerDetailsModal(); p4_historySelectedPartner();" class="flex-1 min-w-fit min-h-[42px] px-3.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-[#0284C7] border border-sky-200 font-bold transition">سجل المسحوبات</button>
+                            <button type="button" onclick="p4_closePartnerDetailsModal(); p4_editSelectedPartner();" class="min-h-[42px] px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold transition">تعديل</button>
+                            <button type="button" onclick="p4_closePartnerDetailsModal(); p4_deleteSelectedPartner();" class="min-h-[42px] px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold transition">حذف</button>
                         </div>
                     </div>
                 </div>
@@ -3152,11 +3177,7 @@
                                     <button type="button" onclick="p4_signInToCloud()" class="p4_btn_primary">تسجيل الدخول</button>
                                     <button type="button" onclick="p4_createCloudAccount()" class="p4_btn_sky_soft">إنشاء حساب</button>
                                     <button type="button" onclick="p4_syncCloudNow()" class="p4_btn_success">مزامنة الآن</button>
-                                    <button type="button" id="p4_btnSyncMobileCloud" onclick="p4_syncMobileCloudBatches()" class="p4_btn_success text-sm">مزامنة الجوال</button>
-                                    <button type="button" onclick="p4_exportMobilePackage()" class="p4_btn_sky_soft text-sm">تصدير حزمة الجوال</button>
-                                    <button type="button" onclick="document.getElementById('p4_mobileBatchFileInput').click()" class="p4_btn_secondary text-sm">استيراد حركات الجوال</button>
-                                    <button type="button" onclick="p4_signOutFromCloud()" class="col-span-2 p4_btn_secondary">تسجيل الخروج</button>
-                                    <input type="file" id="p4_mobileBatchFileInput" accept=".json,.txt" class="hidden" onchange="p4_importMobileBatch(event)">
+                                    <button type="button" onclick="p4_signOutFromCloud()" class="p4_btn_secondary">تسجيل الخروج</button>
                                 </div>
                                 <p id="p4_cloudErrorMessage" role="alert" aria-live="assertive" class="hidden text-sm p4_badge_danger p-3 rounded-xl"></p>
                             </div>
@@ -3173,16 +3194,19 @@
                                     <button type="button" onclick="document.getElementById('p4_jsonFileInput').click()" class="p4_btn_sky_soft">استيراد نسخة JSON</button>
                                     <button type="button" onclick="p4_exportSecureBakBackup()" class="p4_btn_primary">نسخة مشفرة (.bak)</button>
                                     <button type="button" onclick="p4_exportDataToCsvArchive()" class="p4_btn_secondary">تصدير تقرير Excel</button>
-                                    <button type="button" onclick="p4_createManualSecureRestorePoint(true)" class="p4_btn_sky_soft">حفظ نقطة استعادة الآن</button>
-                                    <button type="button" id="p4_openWipeConfirmButton" onclick="p4_openResetConfirmModal()" class="p4_btn_danger px-4">تصفير كافة البيانات</button>
+                                    <button type="button" onclick="p4_createManualSecureRestorePoint(true)" class="col-span-2 p4_btn_sky_soft">حفظ نقطة استعادة الآن</button>
                                     <input type="file" id="p4_jsonFileInput" accept=".json,.bak,.txt" class="hidden" onchange="p4_importFromJson(event)">
                                 </div>
 
-                                <input type="text" id="p4_importedBackupFileName" readonly placeholder="لم يتم استيراد ملف نسخة احتياطية بعد" class="w-full text-sm">
+                                <div class="flex items-center gap-2">
+                                    <input type="text" id="p4_importedBackupFileName" readonly placeholder="لم يتم استيراد ملف نسخة احتياطية بعد" class="flex-1 min-w-0 text-sm">
+                                    <button type="button" class="p4_info_tip_btn" onclick="this.parentElement.nextElementSibling.classList.toggle('hidden')" title="معلومات الاستيراد" aria-label="معلومات الاستيراد">؟</button>
+                                </div>
+                                <p class="p4_info_tip_box hidden">لنقل بيانات البرنامج القديم، صدّر ملف JSON منه بزر <bdi>Export New DB Format</bdi> ثم اختره من «استيراد نسخة JSON».</p>
 
                                 <div class="space-y-2 border-t border-slate-200 pt-3">
-                                    <div class="p4_settings_btn_grid items-end">
-                                        <div class="min-w-0">
+                                    <div class="flex items-end gap-2">
+                                        <div class="flex-1 min-w-0">
                                             <label for="p4_spreadsheetImportKind" class="block text-sm font-bold">نوع البيانات</label>
                                             <select id="p4_spreadsheetImportKind" class="w-full px-2.5">
                                                 <option value="products">الأصناف غير المركبة</option>
@@ -3190,11 +3214,14 @@
                                                 <option value="supplier">الموردون</option>
                                             </select>
                                         </div>
-                                        <button type="button" onclick="document.getElementById('p4_spreadsheetImportInput').click()" class="p4_btn_sky_soft">استيراد Excel أو CSV</button>
+                                        <button type="button" onclick="document.getElementById('p4_spreadsheetImportInput').click()" class="p4_btn_sky_soft px-3 shrink-0">استيراد Excel أو CSV</button>
+                                        <button type="button" class="p4_info_tip_btn shrink-0" onclick="this.parentElement.nextElementSibling.classList.toggle('hidden')" title="تعليمات استيراد الجداول" aria-label="تعليمات استيراد الجداول">؟</button>
                                         <input type="file" id="p4_spreadsheetImportInput" accept=".xlsx,.xls,.csv" class="hidden" onchange="p4_importSpreadsheet(event)">
                                     </div>
-                                    <p class="text-sm text-slate-600">ضع عناوين الأعمدة في أول صف في كل ورقة. عمود <bdi>name</bdi> أو «الاسم» مطلوب.</p>
-                                    <p class="text-sm text-slate-600">أعمدة الأصناف تشمل الكود والكمية وتكلفة الوحدة وسعر البيع. أعمدة الزبائن والموردين تشمل الهاتف والعنوان والرصيد الافتتاحي والملاحظات.</p>
+                                    <div class="p4_info_tip_box hidden space-y-1">
+                                        <p>ضع عناوين الأعمدة في أول صف في كل ورقة. عمود <bdi>name</bdi> أو «الاسم» مطلوب.</p>
+                                        <p>أعمدة الأصناف تشمل الكود والكمية وتكلفة الوحدة وسعر البيع. أعمدة الزبائن والموردين تشمل الهاتف والعنوان والرصيد الافتتاحي والملاحظات.</p>
+                                    </div>
                                 </div>
 
                                 <div class="space-y-2 pt-1">
@@ -3208,7 +3235,52 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- منطقة الخطر المعزولة: تصفير كافة البيانات -->
+                <div class="p4_danger_zone_card p4_settings_accordion">
+                    <button type="button" class="p4_settings_acc_toggle p4_danger_acc_toggle" aria-expanded="false" onclick="this.setAttribute('aria-expanded', String(this.getAttribute('aria-expanded') !== 'true'))">
+                        <span class="text-rose-800 font-extrabold">منطقة الخطر</span>
+                        <svg class="p4_settings_acc_chevron text-rose-700" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                    </button>
+                    <div class="p4_settings_acc_body pt-3">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <p class="text-xs text-rose-700 font-semibold">حذف جميع البيانات والفواتير والأصناف والحسابات بشكل نهائي.</p>
+                            <button type="button" id="p4_openWipeConfirmButton" onclick="p4_openResetConfirmModal()" class="p4_btn_danger px-5 shrink-0">تصفير كافة البيانات</button>
+                        </div>
+                    </div>
+                </div>
             </section>
+
+            <!-- نافذة تأكيد استعادة النسخة الاحتياطية -->
+            <div id="p4_restoreConfirmModal" class="app-modal-layer hidden fixed inset-0 z-[1250] bg-slate-900/50 p-4" onclick="if(event.target===this) p4_resolveRestoreModal(false)">
+                <div class="app-modal-card p4_restore_confirm_card max-w-md w-full rounded-2xl p-5 space-y-4">
+                    <div class="flex items-center justify-between border-b border-slate-200/70 pb-2.5">
+                        <h3 class="font-extrabold text-[#0F172A] text-base">تأكيد استعادة النسخة الاحتياطية</h3>
+                        <button type="button" onclick="p4_resolveRestoreModal(false)" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold flex items-center justify-center" aria-label="إغلاق">×</button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5 text-sm">
+                        <div class="col-span-2 rounded-xl bg-white/75 border border-slate-200 px-3 py-2">
+                            <div class="text-xs font-bold text-slate-500">النسخة المحددة</div>
+                            <div id="p4_restoreModalLabel" class="font-extrabold text-slate-900">--</div>
+                        </div>
+                        <div class="rounded-xl bg-white/75 border border-slate-200 px-3 py-2">
+                            <div class="text-xs font-bold text-slate-500">تاريخ النسخة</div>
+                            <div id="p4_restoreModalDate" class="font-mono font-extrabold text-slate-800" dir="ltr" lang="en">--</div>
+                        </div>
+                        <div class="rounded-xl bg-white/75 border border-slate-200 px-3 py-2">
+                            <div class="text-xs font-bold text-slate-500">عدد الفواتير</div>
+                            <div id="p4_restoreModalInvCount" class="font-mono font-extrabold text-sky-800" dir="ltr" lang="en">0</div>
+                        </div>
+                    </div>
+                    <div class="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2.5 text-xs sm:text-sm font-bold text-rose-800">
+                        تحذير: استعادة هذه النسخة ستقوم باستبدال جميع البيانات الحالية في النظام بشكل كامل ولا يمكن التراجع عن ذلك.
+                    </div>
+                    <div class="flex items-center gap-2 pt-1">
+                        <button type="button" onclick="p4_resolveRestoreModal(true)" class="flex-1 h-11 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white font-extrabold transition">تأكيد الاستعادة</button>
+                        <button type="button" onclick="p4_resolveRestoreModal(false)" class="h-11 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition">إلغاء</button>
+                    </div>
+                </div>
+            </div>
 
             <!-- نافذة إدارة الطاولة (#p4_settingsTableModal) -->
             <div id="p4_settingsTableModal" class="app-modal-layer p3_top_anchored_modal hidden fixed inset-0 z-[1000] bg-slate-900/50 p-4" onclick="if(event.target===this) p4_closeSettingsTableModal()">
@@ -3277,6 +3349,20 @@
                 </div>
                 <button type="button" onclick="p4_closePartnerHistoryModal()" class="p4_btn_secondary px-3">إغلاق</button>
             </div>
+            <dl class="p4_pt_history_summary" aria-label="ملخص حساب الشريك">
+                <div>
+                    <dt>نصيب الربح</dt>
+                    <dd id="p4_historyProfitShare" class="text-sky-800" dir="ltr" lang="en">0</dd>
+                </div>
+                <div>
+                    <dt>إجمالي المسحوب</dt>
+                    <dd id="p4_historyTotalDrawn" class="text-amber-700" dir="ltr" lang="en">0</dd>
+                </div>
+                <div>
+                    <dt>المتبقي</dt>
+                    <dd id="p4_historyRemaining" class="text-emerald-700" dir="ltr" lang="en">0</dd>
+                </div>
+            </dl>
             <div id="p4_partnerHistoryList" class="app-list-scroll-10 app-card-list gap-4"></div>
         </div>
     </div>
@@ -3506,10 +3592,15 @@
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                     <label class="block text-slate-700 mb-1 font-bold">نوع الإيداع</label>
-                    <select id="p4_depTypeSelect" class="w-full h-11 px-3 font-bold">
+                    <select id="p4_depTypeSelect" onchange="p4_handleDepositTypeChange()" class="w-full h-11 px-3 font-bold">
                         <option value="تغذية صندوق / إيداع عام">تغذية صندوق / إيداع عام</option>
                         <option value="رصيد افتتاحي">رصيد افتتاحي</option>
+                        <option value="إيداع من شريك">إيداع من شريك</option>
                     </select>
+                </div>
+                <div id="p4_depPartnerContainer" class="hidden md:col-span-2">
+                    <label for="p4_depPartnerSelect" class="block text-slate-700 mb-1 font-bold">اختر الشريك *</label>
+                    <select id="p4_depPartnerSelect" class="w-full h-11 px-3 font-bold"></select>
                 </div>
                 <div>
                     <label class="block text-slate-700 mb-1 font-bold">المبلغ *</label>

@@ -243,7 +243,7 @@ function p3_showToast(msg, type = null) {
 
     toast.classList.remove('hidden');
     clearTimeout(window.p3_toastTimeout);
-    window.p3_toastTimeout = setTimeout(() => toast.classList.add('hidden'), 2800);
+    window.p3_toastTimeout = setTimeout(() => toast.classList.add('hidden'), 1000);
 }
 
 function p3_highlightSearchText(text, query) {
@@ -1489,7 +1489,12 @@ function p3_getWorkerLeavesByDate(empId) {
 }
 
 function p3_sumPayrollCents(entries) {
-    return entries.reduce((sum, entry) => sum + Math.round(p3_parseSafeFloat(entry.amount, 0) * 100), 0);
+    return entries.reduce((sum, entry) => {
+        if (['cafe_funding', 'cafe_funding_refund'].includes(entry.type) ||
+            ['worker_price', 'free'].includes(entry.legacyConsumptionType)) return sum;
+        const amount = Math.round(p3_parseSafeFloat(entry.amount, 0) * 100);
+        return sum + (entry.type === 'payment_in' ? -amount : amount);
+    }, 0);
 }
 
 function p3_getWorkerOpeningBalanceCents(emp, payroll) {
@@ -2635,6 +2640,34 @@ async function p3_deleteExpenseFromModal() {
     if (!stillExists) p3_closeExpenseModal();
 }
 
+let p3_expDateMode = 'all';
+
+function p3_setExpDateMode(mode) {
+    p3_expDateMode = mode;
+    const bAll = document.getElementById('p3_expBtnAll');
+    const bToday = document.getElementById('p3_expBtnToday');
+    const bCustom = document.getElementById('p3_expBtnCustom');
+    const box = document.getElementById('p3_expCustomRangeContainer');
+    const todayStr = p3_getWesternDateString(new Date());
+    const fromInp = document.getElementById('p3_expDateFrom');
+    const toInp = document.getElementById('p3_expDateTo');
+
+    if (bAll) bAll.className = (mode === 'all' ? 'p4_btn_primary px-3' : 'p4_btn_secondary px-3');
+    if (bToday) bToday.className = (mode === 'today' ? 'p4_btn_primary px-3' : 'p4_btn_secondary px-3');
+    if (bCustom) bCustom.className = (mode === 'custom' ? 'p4_btn_primary px-3' : 'p4_btn_secondary px-3');
+
+    if (mode === 'custom') {
+        if (box) box.classList.remove('hidden');
+        if (fromInp && !fromInp.value) fromInp.value = todayStr;
+        if (toInp && !toInp.value) toInp.value = todayStr;
+    } else {
+        if (box) box.classList.add('hidden');
+        if (fromInp) fromInp.value = mode === 'today' ? todayStr : '';
+        if (toInp) toInp.value = mode === 'today' ? todayStr : '';
+    }
+    p3_renderExpensesList();
+}
+
 function p3_renderExpensesList() {
     const cont = document.getElementById('p3_expensesTableContainer');
     if (!cont) return;
@@ -2642,9 +2675,9 @@ function p3_renderExpensesList() {
     const delBtn = document.getElementById('p3_expActDeleteBtn');
     if (delBtn) delBtn.disabled = true;
     const q = (document.getElementById('p3_expSearchInput')?.value || '').trim().toLowerCase();
-    const dFrom = document.getElementById('p3_expDateFrom')?.value || '';
-    const dTo = document.getElementById('p3_expDateTo')?.value || '';
     const todayStr = p3_getWesternDateString(new Date());
+    const dFrom = p3_expDateMode === 'today' ? todayStr : (p3_expDateMode === 'all' ? '' : (document.getElementById('p3_expDateFrom')?.value || ''));
+    const dTo = p3_expDateMode === 'today' ? todayStr : (p3_expDateMode === 'all' ? '' : (document.getElementById('p3_expDateTo')?.value || ''));
 
     const all = Array.isArray(p3_appData.expenses) ? p3_appData.expenses : [];
     const filtered = all.filter(ex => {
@@ -2655,14 +2688,18 @@ function p3_renderExpensesList() {
         return matchQ && matchFrom && matchTo;
     });
 
+    const monthPrefix = todayStr.slice(0, 7);
     const totalFiltered = filtered.reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
     const totalToday = all.filter(e => e.date === todayStr).reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
+    const totalMonth = all.filter(e => (e.date || '').startsWith(monthPrefix)).reduce((s, e) => s + (parseFloat(e.amount) || 0), 0);
     const tfEl = document.getElementById('p3_expTotalFiltered');
     const ttEl = document.getElementById('p3_expTotalToday');
     const cfEl = document.getElementById('p3_expCountFiltered');
+    const tmEl = document.getElementById('p3_expTotalMonth');
     if (tfEl) tfEl.textContent = `${p3_formatMoney(totalFiltered)}`;
     if (ttEl) ttEl.textContent = `${p3_formatMoney(totalToday)}`;
     if (cfEl) cfEl.textContent = p3_toEnglishDigits(filtered.length);
+    if (tmEl) tmEl.textContent = `${p3_formatMoney(totalMonth)}`;
 
     if (filtered.length === 0) {
         cont.innerHTML = '<div class="text-center py-8 text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-200 font-bold">لا توجد مصاريف مسجلة مطابقة للبحث</div>';
@@ -2768,6 +2805,7 @@ function p3_initExpenses() {
 }
 
 window.p3_initExpenses = p3_initExpenses;
+window.p3_setExpDateMode = p3_setExpDateMode;
 window.p3_renderExpensesList = p3_renderExpensesList;
 window.p3_saveExpense = p3_saveExpense;
 window.p3_deleteExpense = p3_deleteExpense;

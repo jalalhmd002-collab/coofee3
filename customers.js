@@ -166,7 +166,7 @@
 
         toast.classList.remove('hidden');
         clearTimeout(window.p2_toastTimer);
-        window.p2_toastTimer = setTimeout(() => toast.classList.add('hidden'), 2800);
+        window.p2_toastTimer = setTimeout(() => toast.classList.add('hidden'), 1000);
     }
 
     /* =========================================================================
@@ -261,31 +261,82 @@
 
     function p2_renderDashboardStats() {
         const customers = p2_getCustomers();
-        const debtors = customers.filter(c => (c.balance || 0) > 0);
-        const totalDebt = debtors.reduce((sum, c) => sum + (c.balance || 0), 0);
-
         const todayStr = p2_getWesternDateString();
+        const invoicesById = new Map();
+        const invoicesByName = new Map();
+        for (const invoice of p2_appData.invoices || []) {
+            if (invoice.type && invoice.type !== 'sale' && invoice.type !== 'بيع') continue;
+            const id = p2_getInvoiceCustomerId(invoice);
+            const groups = id ? invoicesById : invoicesByName;
+            const key = id ? String(id) : (invoice.partyName || invoice.customerName || '').trim();
+            if (!key) continue;
+            if (!groups.has(key)) groups.set(key, []);
+            groups.get(key).push(invoice);
+        }
+
+        let totalDebt = 0;
+        let todayNewDebt = 0;
+        let debtorsCount = 0;
+        let totalCredits = 0;
+        let creditCustomersCount = 0;
         let allReceiptsTotal = 0;
+        let collectedDebtTotal = 0;
         let todayReceiptsTotal = 0;
-        let receiptsCount = 0;
 
-        customers.forEach(c => {
-            (c.payments || []).forEach(pay => {
-                if (pay.type === 'receipt' || !pay.type) {
-                    const amt = p2_parseSafeFloat(pay.amount, 0);
-                    allReceiptsTotal += amt;
-                    receiptsCount++;
-                    if (pay.date === todayStr) todayReceiptsTotal += amt;
+        for (const customer of customers) {
+            const balance = p2_parseSafeFloat(customer.balance, 0);
+            if (balance > 0) {
+                totalDebt += balance;
+                debtorsCount++;
+            } else if (balance < 0) {
+                totalCredits -= balance;
+                creditCustomersCount++;
+            }
+
+            const combinedReceipts = new Map();
+            for (const payment of customer.payments || []) {
+                if (payment.type && payment.type !== 'receipt') continue;
+                const amount = p2_parseSafeFloat(payment.amount, 0);
+                allReceiptsTotal += amount;
+                if (p2_getTransactionDate(payment) === todayStr) todayReceiptsTotal += amount;
+                const purpose = payment.receiptPurpose;
+                if (purpose === 'future_credit' || (!purpose && payment.note === 'سند قبض - رصيد مستقبلي')) continue;
+                if (!purpose && payment.invoiceId && payment.note?.startsWith('فرق المقبوض من الفاتورة ')) {
+                    combinedReceipts.set(payment.id, amount);
+                } else {
+                    collectedDebtTotal += amount;
                 }
-            });
-        });
+            }
 
-        document.getElementById('p2_statTotalCustomerDebt').textContent = `${p2_formatMoney(totalDebt)}`;
-        document.getElementById('p2_statDebtorsCountText').textContent = `${p2_toEnglishDigits(debtors.length)} زبون عليه دين`;
-        document.getElementById('p2_statTodayReceipts').textContent = `${p2_formatMoney(todayReceiptsTotal)}`;
-        document.getElementById('p2_statReceiptsCountText').textContent = `${p2_toEnglishDigits(receiptsCount)} سند قبض مسجل`;
-        document.getElementById('p2_statCustomersCount').textContent = p2_toEnglishDigits(customers.length);
-        if (document.getElementById('p2_sidebarReceiptsTotal')) document.getElementById('p2_sidebarReceiptsTotal').textContent = `${p2_formatMoney(allReceiptsTotal)}`;
+            const invoices = [
+                ...(invoicesById.get(String(customer.id)) || []),
+                ...(invoicesByName.get((customer.name || '').trim()) || [])
+            ];
+            if (!combinedReceipts.size && !invoices.some(invoice => p2_getTransactionDate(invoice) === todayStr)) continue;
+
+            for (const action of p2_getStatementHistory(customer, invoices)) {
+                if (action.kind === 'initial') continue;
+                const priorDebt = Math.max(0, action.balanceBefore);
+                if (action.kind === 'invoice' && action.balanceDelta > 0 && p2_getTransactionDate(action) === todayStr) {
+                    // A sale first consumes any existing customer credit.
+                    todayNewDebt += Math.max(0, action.balanceBefore + action.balanceDelta) - priorDebt;
+                } else if (action.kind === 'receipt' && combinedReceipts.has(action.id)) {
+                    collectedDebtTotal += Math.min(priorDebt, combinedReceipts.get(action.id));
+                }
+            }
+        }
+
+        const metrics = {
+            p2_statTotalCustomerDebt: totalDebt, p2_statTodayNewDebt: todayNewDebt,
+            p2_statTotalCollectedDebt: collectedDebtTotal, p2_statTodayReceipts: todayReceiptsTotal,
+            p2_statCustomersCount: customers.length, p2_statDebtorsCountText: debtorsCount,
+            p2_statCustomerCredits: totalCredits, p2_statCreditCustomersCount: creditCustomersCount,
+            p2_sidebarReceiptsTotal: allReceiptsTotal
+        };
+        for (const [id, value] of Object.entries(metrics)) {
+            const metric = document.getElementById(id);
+            if (metric) metric.textContent = p2_formatMoney(value);
+        }
     }
 
     function p2_setDebtFilter(filter) {
@@ -352,12 +403,49 @@
         }
     }
 
+    function p2_getActivityTimestamp(value) {
+        if (value == null || value === '') return 0;
+        const numeric = Number(value);
+        const timestamp = Number.isFinite(numeric) ? numeric : Date.parse(value);
+        return Number.isFinite(timestamp) && timestamp > 0 ? timestamp : 0;
+    }
+
+    function p2_sortCustomersByActivity(customers) {
+        const latestById = new Map();
+        const latestByName = new Map();
+        for (const invoice of p2_appData.invoices || []) {
+            if (invoice.type && invoice.type !== 'sale' && invoice.type !== 'بيع') continue;
+            const id = p2_getInvoiceCustomerId(invoice);
+            const index = id ? latestById : latestByName;
+            const key = id ? String(id) : (invoice.partyName || invoice.customerName || '').trim();
+            if (!key) continue;
+            const timestamp = p2_getActivityTimestamp(invoice.timestamp) || p2_getPostedTime(invoice);
+            if (timestamp > (index.get(key) || 0)) index.set(key, timestamp);
+        }
+        return customers.map(customer => {
+            const created = p2_getActivityTimestamp(customer.createdAt) || p2_getPostedTime({ date: customer.createdDate });
+            let latest = Math.max(
+                latestById.get(String(customer.id)) || 0,
+                latestByName.get((customer.name || '').trim()) || 0,
+                p2_getActivityTimestamp(customer.balanceUpdatedAt ?? customer.updatedAt)
+            );
+            for (const payment of customer.payments || []) {
+                const timestamp = p2_getActivityTimestamp(payment.timestamp) || p2_getPostedTime(payment);
+                latest = Math.max(latest, timestamp);
+            }
+            return { customer, latest: latest || created, created };
+        }).sort((a, b) => b.latest - a.latest || b.created - a.created).map(entry => entry.customer);
+    }
+
     function p2_renderCustomersList() {
         const container = document.getElementById('p2_customersListContainer');
         if (!container) return;
         p2_applyHybridViewClasses();
 
-        const query = (document.getElementById('p2_customerSearchInput')?.value || '').trim().toLowerCase();
+        const search = document.getElementById('p2_customerSearchInput')?.value || '';
+        const clear = document.getElementById('p2_customerSearchClearButton');
+        if (clear) clear.hidden = search === '';
+        const query = search.trim().toLowerCase();
         let list = p2_getCustomers().filter(c => {
             if (p2_debtFilter === 'debtors' && (c.balance || 0) <= 0) return false;
             if (p2_debtFilter === 'clear' && (c.balance || 0) > 0) return false;
@@ -377,7 +465,7 @@
                 return (a.createdAt || 0) - (b.createdAt || 0);
             });
         } else {
-            list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+            list = p2_sortCustomersByActivity(list);
         }
 
         p2_updateCustomerPagination(list.length);
@@ -395,7 +483,7 @@
         const pagedList = list.slice(first, first + p2_CUSTOMERS_PER_PAGE);
         const rowsHtml = pagedList.map(cust => {
             const isFav = !!cust.isFavorite;
-            const bal = cust.balance || 0;
+            const bal = p2_parseSafeFloat(cust.balance, 0);
             const receiptsCount = p2_toEnglishDigits((cust.payments || []).length);
             const phoneDisplay = p2_toEnglishDigits(cust.phone || 'بدون هاتف');
 
@@ -405,9 +493,10 @@
                 balHtml = `<span class="font-extrabold text-rose-600">+${p2_formatMoney(bal)}</span>`;
                 statusLabel = 'عليه دين';
             } else if (bal < 0) {
-                balHtml = `<span class="font-extrabold text-emerald-700">${p2_formatMoney(bal)}</span>`;
-                statusLabel = 'رصيد دائن';
+                balHtml = `<span class="font-extrabold text-emerald-700">${p2_formatMoney(-bal)}</span>`;
+                statusLabel = 'له رصيد';
             }
+            const statusColor = bal < 0 ? 'text-emerald-700' : 'text-slate-600';
 
             return `
                 <tr data-record-id="${window.escapeHtml(cust.id)}" tabindex="0" onclick="p2_selectCustomerRow(this.dataset.recordId)" ondblclick="p2_openCustomerDetailModal(this.dataset.recordId)" onkeydown="if(event.key==='Enter') this.click()" class="cursor-pointer transition-colors">
@@ -423,7 +512,7 @@
                         </div>
                         <div class="p2_mobile_only_meta flex items-center justify-between text-sm text-slate-600 mt-1">
                             <span dir="ltr">${window.escapeHtml(phoneDisplay)}</span>
-                            <span>${statusLabel}${(cust.payments || []).length > 0 ? ' • ' + receiptsCount + ' سند قبض' : ''}</span>
+                            <span><span class="${statusColor}">${statusLabel}</span>${(cust.payments || []).length > 0 ? ' • ' + receiptsCount + ' سند قبض' : ''}</span>
                         </div>
                     </td>
                     <td class="p2_desktop_only_cell text-[#111827] whitespace-nowrap" dir="ltr">
@@ -434,7 +523,7 @@
                     </td>
                     <td class="p2_desktop_only_cell whitespace-nowrap">
                         <div>${balHtml}</div>
-                        <span class="text-sm text-slate-600">${statusLabel}</span>
+                        <span class="text-sm ${statusColor}">${statusLabel}</span>
                     </td>
                     <td class="p2_desktop_only_cell text-[#111827] whitespace-nowrap">
                         ${receiptsCount} سند
@@ -586,17 +675,19 @@
         document.getElementById('p2_activeCustomerName').textContent = cust.name;
         document.getElementById('p2_activeCustomerPhone').textContent = p2_toEnglishDigits(cust.phone || 'بدون هاتف مسجل');
 
-        const bal = cust.balance || 0;
+        const bal = p2_parseSafeFloat(cust.balance, 0);
         const balEl = document.getElementById('p2_activeCustomerBalance');
         const statusEl = document.getElementById('p2_activeCustomerStatus');
+        statusEl.classList.toggle('text-emerald-700', bal < 0);
+        statusEl.classList.toggle('text-slate-600', bal >= 0);
         if (bal > 0) {
             balEl.textContent = `+${p2_formatMoney(bal)}`;
             balEl.className = 'font-extrabold text-rose-600';
             statusEl.textContent = 'عليه دين قائم للمحل';
         } else if (bal < 0) {
-            balEl.textContent = `${p2_formatMoney(bal)}`;
+            balEl.textContent = p2_formatMoney(-bal);
             balEl.className = 'font-extrabold text-emerald-700';
-            statusEl.textContent = 'رصيد دائن له';
+            statusEl.textContent = 'له رصيد';
         } else {
             balEl.textContent = '0';
             balEl.className = 'font-extrabold text-[#111827]';
@@ -674,15 +765,14 @@
             amount: amount,
             wallet: wallet,
             type: 'receipt',
+            receiptPurpose: 'debt_settlement',
             note: note,
             date: chosenDate,
             time: p2_getWesternTimeString(now),
             timestamp: now.getTime()
         };
 
-        if (!Array.isArray(cust.payments)) cust.payments = [];
-        cust.payments.push(voucher);
-        cust.balance = Math.round(((cust.balance || 0) - amount) * 100) / 100;
+        recordCustomerReceipt(cust, voucher);
 
         p2_appData.hasUnsavedChanges = true;
         p2_saveData();
@@ -701,7 +791,11 @@
         return '0 (متوازن)';
     }
 
-    function p2_getCustomerHistory(cust) {
+    function p2_getInvoiceCustomerId(invoice) {
+        return [invoice.partyId, invoice.customerId].find(id => id && id !== 'cust_walkin');
+    }
+
+    function p2_getCustomerHistory(cust, invoices = p2_appData.invoices || []) {
         const actions = [];
         const initialBalance = p2_parseSafeFloat(cust.initialBalance, 0);
 
@@ -717,10 +811,10 @@
         }
 
         // فواتير المبيعات المرتبطة بالزبون (للتكامل مع الربع الأول)
-        (p2_appData.invoices || [])
+        invoices
             .filter(inv => {
                 if (inv.type && inv.type !== 'sale' && inv.type !== 'بيع') return false;
-                const customerId = [inv.partyId, inv.customerId].find(id => id && id !== 'cust_walkin');
+                const customerId = p2_getInvoiceCustomerId(inv);
                 if (customerId) return String(customerId) === String(cust.id);
                 return (inv.partyName || inv.customerName || '').trim() === (cust.name || '').trim();
             })
@@ -732,6 +826,7 @@
                     title: `فاتورة مبيعات: ${inv.servicesText || itemNames || 'أصناف'}`,
                     total: p2_parseSafeFloat(inv.totalAmount ?? inv.total ?? inv.totalCost, 0),
                     paid: p2_parseSafeFloat(inv.paidAmount ?? inv.paid, 0),
+                    remaining: inv.remaining,
                     note: inv.notes,
                     date: inv.date,
                     time: inv.time || '',
@@ -741,11 +836,14 @@
 
         // سندات القبض
         (cust.payments || []).forEach(pay => {
+            const payout = pay.type === 'payout';
             actions.push({
                 kind: 'receipt',
                 id: pay.id,
-                title: `${pay.note || 'سند قبض'} (${p2_getPaymentMethodLabel(pay.wallet)})`,
+                title: `${pay.note || (payout ? 'دفعة للزبون' : 'سند قبض')} (${p2_getPaymentMethodLabel(pay.wallet)})`,
                 amount: p2_parseSafeFloat(pay.amount, 0),
+                balanceEffect: payout ? 1 : -1,
+                balanceDelta: pay.legacyBalanceDelta,
                 date: pay.date,
                 time: pay.time || '',
                 timestamp: pay.timestamp || 0
@@ -756,12 +854,61 @@
         return actions.sort((a, b) => dateKey(b) - dateKey(a));
     }
 
+    function p2_getPostedTime(action, timestamp = 0) {
+        const posted = new Date(p2_formatDisplayDate(action.date) + 'T00:00:00');
+        if (!Number.isFinite(posted.getTime())) return timestamp;
+        const recorded = timestamp ? new Date(timestamp) : posted;
+        const time = p2_toEnglishDigits(action.time).trim();
+        const clock = /^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM|ص|م)?$/i.exec(time);
+        const period = clock?.[4]?.toUpperCase();
+        let hours = clock ? Number(clock[1]) : recorded.getHours();
+        if (period) hours = hours % 12 + (period === 'PM' || period === 'م' ? 12 : 0);
+        const minutes = clock ? Number(clock[2]) : recorded.getMinutes();
+        const seconds = clock ? Number(clock[3] || 0) : recorded.getSeconds();
+        return posted.setHours(hours, minutes, seconds, 0);
+    }
+
+    function p2_getTransactionDate(record) {
+        const date = p2_formatDisplayDate(record.date);
+        if (date !== '--') return date;
+        const timestamp = p2_getActivityTimestamp(record.timestamp);
+        return timestamp ? p2_getWesternDateString(new Date(timestamp)) : '';
+    }
+
+    function p2_getStatementHistory(cust, invoices) {
+        const actions = p2_getCustomerHistory(cust, invoices);
+        const opening = actions.find(action => action.kind === 'initial');
+        const movements = actions.filter(action => action.kind !== 'initial').map(action => {
+            const timestamp = p2_getActivityTimestamp(action.timestamp);
+            const postedAt = p2_getPostedTime(action, timestamp);
+            const delta = action.kind === 'invoice'
+                ? p2_parseSafeFloat(action.remaining, action.total - action.paid)
+                : p2_parseSafeFloat(action.balanceDelta, action.balanceEffect * action.amount);
+            return { action, postedAt, timestamp, cents: Math.round(delta * 100) };
+        });
+        movements.sort((a, b) => a.postedAt - b.postedAt || a.timestamp - b.timestamp);
+
+        const openingBalance = p2_parseSafeFloat(cust.initialBalance, null);
+        const currentBalance = p2_parseSafeFloat(cust.balance, null);
+        let balanceCents = Math.round((openingBalance ?? currentBalance ?? 0) * 100);
+        if (openingBalance === null && currentBalance !== null) {
+            balanceCents -= movements.reduce((sum, movement) => sum + movement.cents, 0);
+        }
+        const history = movements.map(({ action, cents }) => {
+            const row = { ...action, balanceBefore: balanceCents / 100, balanceDelta: cents / 100 };
+            balanceCents += cents;
+            return row;
+        }).reverse();
+        if (opening) history.push(opening);
+        return history;
+    }
+
     function p2_renderCustomerHistory(cust) {
         const listEl = document.getElementById('p2_customerHistoryList');
         const countEl = document.getElementById('p2_customerHistoryCount');
         if (!listEl) return;
 
-        const actions = p2_getCustomerHistory(cust);
+        const actions = p2_getStatementHistory(cust);
         countEl.textContent = `${p2_toEnglishDigits(actions.length)} حركة`;
 
         if (actions.length === 0) {
@@ -783,15 +930,15 @@
                     <span class="font-bold ${act.amount > 0 ? 'text-rose-600' : 'text-emerald-700'} shrink-0" dir="ltr">${act.amount > 0 ? '+' : ''}${p2_formatMoney(act.amount)}</span>
                 `;
             } else if (act.kind === 'invoice') {
-                const rem = Math.max(0, (act.total || 0) - (act.paid || 0));
+                const rem = p2_parseSafeFloat(act.remaining, act.total - act.paid);
                 row.innerHTML = `
                     <div class="flex-1 min-w-0">
                         <span class="font-bold text-[#111827] block break-words">${window.escapeHtml(act.title)}</span>
-                        <span class="text-sm text-slate-600" dir="ltr">${p2_formatDisplayDate(act.date)} • ${p2_toEnglishDigits(act.time)}</span>
+                        ${p2_statementRowMeta(act)}
                     </div>
                     <div class="text-left shrink-0">
                         <span class="font-bold text-[#111827] block">${p2_formatMoney(act.total)}</span>
-                        <span class="text-sm font-bold ${rem > 0 ? 'text-rose-600' : 'text-emerald-700'}">${rem > 0 ? 'متبقي دين: +' + p2_formatMoney(rem) + '' : 'مدفوع كامل'}</span>
+                        <span class="text-sm font-bold ${rem > 0 ? 'text-rose-600' : 'text-emerald-700'}">${rem > 0 ? 'متبقي دين: +' + p2_formatMoney(rem) : rem < 0 ? 'رصيد للزبون: ' + p2_formatMoney(-rem) : 'مدفوع كامل'}</span>
                     </div>
                 `;
             } else {
@@ -799,8 +946,8 @@
                     <div class="flex-1 min-w-0">
                         <span class="font-bold text-emerald-700 block break-words">${window.escapeHtml(act.title)}</span>
                         <div class="flex flex-wrap items-center justify-between gap-x-2 text-sm text-slate-600 mt-0.5">
-                            <span dir="ltr">${p2_formatDisplayDate(act.date)} • ${p2_toEnglishDigits(act.time)}</span>
-                            <span class="font-bold text-emerald-700 shrink-0">-${p2_formatMoney(act.amount)}</span>
+                            ${p2_statementRowMeta(act)}
+                            <span class="font-bold text-emerald-700 shrink-0">${act.balanceEffect > 0 ? '+' : '-'}${p2_formatMoney(act.amount)}</span>
                         </div>
                     </div>
                     <div class="shrink-0 flex items-center gap-1.5">
@@ -811,6 +958,14 @@
             }
             listEl.appendChild(row);
         });
+    }
+
+    function p2_statementRowMeta(action) {
+        const prior = action.balanceBefore;
+        const priorText = prior < 0 ? `الرصيد السابق: ${p2_formatMoney(-prior)} له` : `الدين السابق: ${p2_formatMoney(prior)}`;
+        const time = p2_toEnglishDigits(action.time).trim();
+        const timestamp = p2_formatDisplayDate(action.date) + (time ? ' • ' + time : '');
+        return `<span class="p2_statement_row_meta"><bdi dir="ltr">${window.escapeHtml(timestamp)}</bdi> • ${priorText}</span>`;
     }
 
     /* إضافة وتعديل وحذف الزبون */
@@ -939,17 +1094,20 @@
         const pay = (cust.payments || []).find(p => p.id === payId);
         if (!pay) return;
 
-        document.getElementById('p2_confirmTitle').textContent = 'إلغاء سند القبض';
-        document.getElementById('p2_confirmMessage').textContent = `سيتم حذف سند القبض بقيمة ${p2_formatMoney(pay.amount)} وإعادة المبلغ إلى دين الزبون (${cust.name}).`;
+        document.getElementById('p2_confirmTitle').textContent = 'إلغاء حركة الزبون';
+        document.getElementById('p2_confirmMessage').textContent = `سيتم حذف الحركة بقيمة ${p2_formatMoney(pay.amount)} وتعديل رصيد الزبون (${cust.name}).`;
         document.getElementById('p2_confirmExecuteBtn').onclick = () => {
             cust.payments = (cust.payments || []).filter(p => p.id !== payId);
-            cust.balance = Math.round(((cust.balance || 0) + p2_parseSafeFloat(pay.amount, 0)) * 100) / 100;
+            const defaultDelta = -window.getPartyPaymentDirection(cust, pay) * p2_parseSafeFloat(pay.amount, 0);
+            const delta = p2_parseSafeFloat(pay.legacyBalanceDelta, defaultDelta);
+            cust.balance = Math.round((p2_parseSafeFloat(cust.balance, 0) - delta) * 100) / 100;
+            if (delta !== 0) cust.balanceUpdatedAt = Date.now();
             p2_appData.hasUnsavedChanges = true;
             p2_saveData();
             p2_closeConfirmModal();
             p2_renderDashboardStats();
             p2_selectCustomer(cust.id);
-            p2_showToast('تم إلغاء سند القبض وتحديث الرصيد');
+            p2_showToast('تم إلغاء الحركة وتحديث الرصيد');
         };
         document.getElementById('p2_confirmActionModal').classList.remove('hidden');
     }
@@ -1029,8 +1187,8 @@
                 <p style="font-size: 16px; margin: 6px 0;">طريقة القبض: <strong>${window.escapeHtml(p2_getPaymentMethodLabel(pay.wallet))}</strong></p>
                 <p style="font-size: 16px; margin: 6px 0;">وذلك عن: <strong>${window.escapeHtml(pay.note || 'دفعة من الحساب')}</strong></p>
                 <div style="margin-top: 12px; padding-top: 8px; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; font-size: 16px;">
-                    <span>الرصيد المتبقي على الزبون:</span>
-                    <strong style="color: ${(cust.balance || 0) > 0 ? '#e11d48' : '#059669'};">${p2_formatMoney(cust.balance || 0)}</strong>
+                    <span>الرصيد الحالي:</span>
+                    <strong style="color: ${(cust.balance || 0) > 0 ? '#e11d48' : '#059669'};">${p2_getCustomerBalanceText(p2_parseSafeFloat(cust.balance, 0))}</strong>
                 </div>
             </div>
         `;
@@ -1637,15 +1795,16 @@
         const sup = p2_getSuppliers().find(s => s.id === supId);
         const pay = (sup?.payments || []).find(p => p.id === payId);
         if (!sup || !pay) return;
-        if (!(await window.appConfirm('هل أنت متأكد من الحذف؟ سيتم إلغاء سند الصرف واسترداد المبلغ للمحفظة وإعادته لرصيد المورد.'))) return;
+        if (!(await window.appConfirm('هل أنت متأكد من الحذف؟ سيتم إلغاء حركة المورد وإعادة احتساب أثرها على الرصيد والمحفظة.'))) return;
         sup.payments = (sup.payments || []).filter(p => p.id !== payId);
-        sup.balance = Math.round((p2_parseSafeFloat(sup.balance, 0) + p2_parseSafeFloat(pay.amount, 0)) * 100) / 100;
+        const reverseEffect = ['receipt_in', 'debt_increase'].includes(pay.type) ? -1 : 1;
+        sup.balance = Math.round((p2_parseSafeFloat(sup.balance, 0) + reverseEffect * p2_parseSafeFloat(pay.amount, 0)) * 100) / 100;
         p2_appData.hasUnsavedChanges = true;
         p2_saveData();
         if (typeof window.updateUnifiedHeader === 'function') window.updateUnifiedHeader();
         p2_renderSuppliersStats();
         p2_selectSupplier(sup.id);
-        p2_showToast('تم إلغاء سند الصرف واسترداد المبلغ');
+        p2_showToast('تم إلغاء حركة المورد وتحديث الرصيد');
     }
 
     window.p2_initSuppliers = p2_initSuppliers;
