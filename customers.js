@@ -776,6 +776,7 @@
 
         p2_appData.hasUnsavedChanges = true;
         p2_saveData();
+        if (typeof p1_refreshPartySuggestions === 'function') p1_refreshPartySuggestions();
 
         document.getElementById('p2_receiptAmountInput').value = '';
         document.getElementById('p2_receiptNoteInput').value = '';

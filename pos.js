@@ -815,6 +815,47 @@
         }
 
         /* اختيار العميل */
+        const p1_partySuggestionBatchSize = 20;
+        const p1_customerNameCollator = new Intl.Collator('ar');
+        let p1_partySuggestionState;
+
+        function p1_getRecentCustomers() {
+            const latestById = new Map();
+            const latestByName = new Map();
+            const interactionTime = record => {
+                const timestamp = p2_getActivityTimestamp(record.timestamp);
+                const date = p1_formatDisplayDate(record.date);
+                return timestamp && (date === '--' || date === p1_getWesternDateString(timestamp))
+                    ? timestamp : p2_getPostedTime(record, timestamp);
+            };
+
+            for (const invoice of p1_appData.invoices || []) {
+                if (invoice.type && !['sale', 'بيع'].includes(invoice.type)) continue;
+                const id = p2_getInvoiceCustomerId(invoice);
+                const index = id ? latestById : latestByName;
+                const key = id ? String(id) : (invoice.partyName || invoice.customerName || '').trim();
+                if (key) index.set(key, Math.max(index.get(key) || 0, interactionTime(invoice)));
+            }
+
+            return (p1_appData.parties || [])
+                .filter(customer => customer.type === 'customer' && !['cust_walkin', 'supp_walkin'].includes(customer.id))
+                .map(customer => {
+                    let lastInteractionAt = Math.max(
+                        latestById.get(String(customer.id)) || 0,
+                        latestByName.get((customer.name || '').trim()) || 0
+                    );
+                    for (const payment of customer.payments || []) {
+                        if (window.getPartyPaymentDirection(customer, payment) > 0) {
+                            lastInteractionAt = Math.max(lastInteractionAt, interactionTime(payment));
+                        }
+                    }
+                    lastInteractionAt ||= p2_getActivityTimestamp(customer.createdAt)
+                        || p2_getPostedTime({ date: customer.createdDate });
+                    return { customer, lastInteractionAt };
+                }).sort((a, b) => b.lastInteractionAt - a.lastInteractionAt
+                    || p1_customerNameCollator.compare(a.customer.name, b.customer.name));
+        }
+
         function p1_selectWalkInParty() {
             const walkIn = (p1_appData.parties || []).find(p => p.id === 'cust_walkin') || p1_defaultData.parties[0];
             p1_currentInvoiceState.selectedParty = walkIn;
@@ -824,41 +865,33 @@
             const pInp = document.getElementById('p1_partyPhoneInput');
             if (sInp) sInp.value = walkIn.name;
             if (pInp) pInp.value = walkIn.phone || '';
-            document.getElementById('p1_partySuggestions')?.classList.add('hidden');
+            p1_closePartySuggestions();
             p1_updatePartyBadge();
         }
 
         function p1_handlePartyInputFocus() {
             const inp = document.getElementById('p1_partySearchInput');
-            if (inp && inp.value.trim() === 'زبون عابر') inp.value = '';
-            p1_handlePartySearch(inp ? inp.value : '');
+            const box = document.getElementById('p1_partySuggestions');
+            if (!inp || !box?.classList.contains('hidden')) return;
+            if (inp.value.trim() === 'زبون عابر') inp.value = '';
+            p1_renderPartySuggestions(p1_getRegisteredCheckoutCustomer() ? '' : inp.value);
         }
 
         function p1_handlePartyInputBlur() {
             setTimeout(() => {
                 const inp = document.getElementById('p1_partySearchInput');
+                if (document.activeElement === inp) return;
+                p1_closePartySuggestions();
                 if (inp && inp.value.trim() === '') p1_selectWalkInParty();
-            }, 220);
+            }, 150);
         }
 
         function p1_handlePartySearch(val) {
-            const rawVal = (val || '').trim();
-            const query = rawVal.toLowerCase();
-            const box = document.getElementById('p1_partySuggestions');
-            if (!box) return;
-
-            const customers = (p1_appData.parties || []).filter(p =>
-                p.id !== 'cust_walkin' && p.id !== 'supp_walkin' && p.type === 'customer'
-            );
-            const matches = customers.filter(p =>
-                query.length === 0 || p.name.toLowerCase().includes(query) || (p.phone && p.phone.includes(query))
-            ).slice(0, 8);
-
-            const exactMatch = rawVal.length > 0 ? customers.find(p =>
-                window.normalizeArabicName
-                    ? window.normalizeArabicName(p.name) === window.normalizeArabicName(rawVal)
-                    : p.name.trim().toLowerCase() === query
-            ) : null;
+            const customers = p1_partySuggestionState?.customers || p1_getRecentCustomers();
+            const query = window.normalizeArabicName(val);
+            const exact = customers.filter(({ customer }) => query && window.normalizeArabicName(customer.name) === query);
+            const exactMatch = exact.find(({ customer }) => customer.id === p1_currentInvoiceState.selectedParty?.id)?.customer
+                || (exact.length === 1 ? exact[0].customer : null);
 
             const infoBtn = document.getElementById('p1_btnCustomerInfo');
             if (exactMatch) {
@@ -871,44 +904,150 @@
                 if (infoBtn) infoBtn.classList.add('hidden');
             }
             p1_updatePartyBadge();
+            p1_renderPartySuggestions(val, customers);
+        }
 
-            box.innerHTML = '';
-            matches.forEach(p => {
+        function p1_closePartySuggestions() {
+            document.getElementById('p1_partySuggestions')?.classList.add('hidden');
+            const input = document.getElementById('p1_partySearchInput');
+            input?.setAttribute('aria-expanded', 'false');
+            input?.removeAttribute('aria-activedescendant');
+            p1_partySuggestionState = undefined;
+        }
+
+        function p1_renderPartySuggestions(val, customers = p1_getRecentCustomers()) {
+            const box = document.getElementById('p1_partySuggestions');
+            const input = document.getElementById('p1_partySearchInput');
+            if (!box || !input) return;
+            const rawVal = (val || '').trim();
+            const query = window.normalizeArabicName(rawVal);
+            const phoneQuery = p1_toWesternDigits(rawVal).replace(/\s/g, '');
+            const matches = customers.filter(({ customer }) => !query
+                || window.normalizeArabicName(customer.name).includes(query)
+                || p1_toWesternDigits(customer.phone).replace(/\s/g, '').includes(phoneQuery));
+            const isExactExisting = query === window.normalizeArabicName('زبون عابر')
+                || matches.some(({ customer }) => window.normalizeArabicName(customer.name) === query);
+
+            box.replaceChildren();
+            input.removeAttribute('aria-activedescendant');
+            p1_partySuggestionState = { rawVal, customers, matches, rendered: 0, addRow: null };
+            if (query && !isExactExisting) {
                 const row = document.createElement('div');
-                row.className = 'p1_party_sugg px-3.5 py-2.5 border-b border-slate-100 hover:bg-sky-50 cursor-pointer flex items-center text-xs';
-                row.innerHTML = `<span class="font-extrabold text-[#0284C7] block truncate">${p1_highlightSearchText(p.name, query)}</span>`;
-                row.onmousedown = (e) => e.preventDefault();
-                row.onclick = () => p1_selectRegisteredParty(p);
-                box.appendChild(row);
-            });
-
-            const isExactExisting = window.isDuplicateName
-                ? (window.isDuplicateName(customers, rawVal) || window.normalizeArabicName(rawVal) === window.normalizeArabicName('زبون عابر'))
-                : matches.some(p => p.name.trim().toLowerCase() === query);
-
-            if (rawVal.length > 0 && !isExactExisting) {
-                const addRow = document.createElement('div');
-                addRow.className = 'px-3.5 py-2.5 hover:bg-sky-50 text-[#0284C7] cursor-pointer text-xs flex items-center justify-between font-bold border-t border-slate-100';
-                addRow.innerHTML = `<span>+ إضافة زبون: "<strong>${window.escapeHtml(rawVal)}</strong>"</span>`;
-                addRow.onmousedown = (e) => e.preventDefault();
-                addRow.onclick = () => {
-                    box.classList.add('hidden');
+                row.id = 'p1_addPartySuggestion';
+                row.className = 'p1_party_sugg px-3.5 py-2.5 hover:bg-sky-50 text-[#0284C7] cursor-pointer text-xs font-bold';
+                row.setAttribute('role', 'option');
+                row.setAttribute('aria-selected', 'false');
+                row.textContent = `+ إضافة زبون: "${rawVal}"`;
+                row.onmousedown = event => event.preventDefault();
+                row.onclick = () => {
+                    p1_closePartySuggestions();
                     p1_openNewPartyModalFromInvoice(rawVal);
                 };
-                box.appendChild(addRow);
+                p1_partySuggestionState.addRow = row;
+                box.appendChild(row);
+            }
+            if (!matches.length && !box.childElementCount) {
+                const message = document.createElement('div');
+                message.className = 'px-3.5 py-2.5 text-xs text-slate-600';
+                message.textContent = query ? 'لا توجد نتائج مطابقة' : 'لا يوجد زبائن مسجّلون';
+                box.appendChild(message);
             }
 
+            p1_appendPartySuggestions();
+            box.scrollTop = 0;
             box.classList.remove('hidden');
+            input.setAttribute('aria-expanded', 'true');
+        }
+
+        function p1_appendPartySuggestions() {
+            const box = document.getElementById('p1_partySuggestions');
+            const state = p1_partySuggestionState;
+            if (!box || !state || state.rendered >= state.matches.length) return;
+            const end = Math.min(state.rendered + p1_partySuggestionBatchSize, state.matches.length);
+            const today = p1_getWesternDateString();
+            const rows = document.createDocumentFragment();
+            for (let index = state.rendered; index < end; index++) {
+                const { customer, lastInteractionAt } = state.matches[index];
+                const date = lastInteractionAt ? p1_getWesternDateString(lastInteractionAt) : '';
+                const balance = p1_parseFloat(customer.balance);
+                const row = document.createElement('div');
+                row.id = `p1_partySuggestion_${index}`;
+                row.className = 'p1_party_sugg px-3.5 py-2.5 border-b border-slate-100 hover:bg-sky-50 cursor-pointer flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-xs';
+                row.setAttribute('role', 'option');
+                row.setAttribute('aria-selected', 'false');
+                const name = document.createElement('span');
+                name.className = 'font-extrabold text-[#0284C7] min-w-0 break-words';
+                name.textContent = customer.name;
+                row.appendChild(name);
+                if (date || balance) {
+                    const detail = document.createElement('span');
+                    detail.className = 'p1_party_suggestion_detail flex flex-wrap items-center gap-x-1 text-slate-600';
+                    if (date) {
+                        const dateLabel = document.createElement('bdi');
+                        dateLabel.textContent = date === today ? 'اليوم' : date;
+                        detail.appendChild(dateLabel);
+                    }
+                    if (balance) {
+                        const balanceLabel = document.createElement('span');
+                        balanceLabel.textContent = `${date ? '· ' : ''}${balance > 0 ? 'عليه' : 'له'} ${p1_formatMoney(Math.abs(balance))} ₪`;
+                        detail.appendChild(balanceLabel);
+                    }
+                    row.appendChild(detail);
+                }
+                row.onmousedown = event => event.preventDefault();
+                row.onclick = () => p1_selectRegisteredParty(customer);
+                rows.appendChild(row);
+            }
+            state.rendered = end;
+            box.insertBefore(rows, state.addRow);
+        }
+
+        function p1_refreshPartySuggestions() {
+            if (p1_partySuggestionState) p1_renderPartySuggestions(p1_partySuggestionState.rawVal);
         }
 
         function p1_handlePartySearchKeyDown(e) {
+            const box = document.getElementById('p1_partySuggestions');
+            if (!box) return;
+            if (box.classList.contains('hidden')) {
+                if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+                p1_handlePartyInputFocus();
+            }
+            const input = e.currentTarget;
+            const active = document.getElementById(input.getAttribute('aria-activedescendant'));
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                p1_closePartySuggestions();
+                return;
+            }
             if (e.key === 'Enter') {
-                const first = document.querySelector('#p1_partySuggestions .p1_party_sugg');
+                const exact = !active && p1_getRegisteredCheckoutCustomer();
+                if (exact) {
+                    e.preventDefault();
+                    p1_selectRegisteredParty(exact);
+                    return;
+                }
+                const first = active || box.querySelector('.p1_party_sugg:not(#p1_addPartySuggestion)');
                 if (first) {
                     e.preventDefault();
                     first.click();
                 }
+                return;
             }
+            if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+            e.preventDefault();
+            if (active && e.key === 'ArrowDown' && (!active.nextElementSibling
+                || active.nextElementSibling === p1_partySuggestionState?.addRow)) p1_appendPartySuggestions();
+            const options = [...box.querySelectorAll('.p1_party_sugg')];
+            if (!options.length) return;
+            const index = active ? options.indexOf(active) + (e.key === 'ArrowDown' ? 1 : -1)
+                : e.key === 'ArrowDown' ? 0 : options.length - 1;
+            const next = options[Math.max(0, Math.min(index, options.length - 1))];
+            active?.setAttribute('aria-selected', 'false');
+            next.setAttribute('aria-selected', 'true');
+            input.setAttribute('aria-activedescendant', next.id);
+            next.scrollIntoView({ block: 'nearest' });
         }
 
         function p1_selectRegisteredParty(p) {
@@ -918,7 +1057,7 @@
             if (pInpEl) pInpEl.value = p.phone || '';
             const infoBtn = document.getElementById('p1_btnCustomerInfo');
             if (infoBtn) infoBtn.classList.toggle('hidden', !p || p.id === 'cust_walkin');
-            document.getElementById('p1_partySuggestions')?.classList.add('hidden');
+            p1_closePartySuggestions();
             p1_updatePartyBadge();
         }
 
@@ -1862,6 +2001,7 @@
 
             p1_appData.hasUnsavedChanges = true;
             p1_saveData();
+            p1_refreshPartySuggestions();
             p1_renderTablesBar();
             p1_renderQuickItemsGrid();
             p1_closeMobileCheckout();

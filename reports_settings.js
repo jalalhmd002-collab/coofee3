@@ -483,6 +483,7 @@
 
         function p4_getReportDateRange() {
             const todayStr = p4_getWesternDateString(new Date());
+            if (p4_reportPeriodMode === 'today') return { start: todayStr, end: todayStr, todayStr };
             let s = document.getElementById('p4_repStartDate')?.value || todayStr;
             let e = document.getElementById('p4_repEndDate')?.value || todayStr;
             if (p4_reportPeriodMode === 'all') return { start: '1970-01-01', end: '2099-12-31', todayStr };
@@ -597,50 +598,434 @@
             </div>`;
         }
 
-        function p4_getPeriodWalletMovements(wallets, start, end) {
-            const totals = { receipts: 0, purchases: 0, expenses: 0, payroll: 0, financing: 0 };
-            const byWallet = new Map(wallets.map(pm => [pm.id, { ...totals }]));
-            const dateOnly = date => p4_toEnglishDigits(String(date || '')).slice(0, 10);
+        function p4_getPeriodMovements(walletIds, start, end, includeNonCash = false) {
+            const rows = [];
+            const wallets = new Set(walletIds.map(window.normalizePaymentMethodId));
+            const inPeriod = date => date >= start && date <= end;
+            const describe = (...parts) => parts.filter(Boolean).join(' — ');
 
-            // Use integer cents so the summary reconciles with the displayed wallet amounts.
-            function addMovement(walletId, date, category, amount, direction = 1) {
-                const wallet = byWallet.get(walletId);
-                if (!wallet || !date || date < start || date > end) return;
-                const cents = direction * Math.round(p4_parseSafeFloat(amount, 0) * 100);
-                wallet[category] += cents;
-                totals[category] += cents;
+            // Cash movements are signed and rounded once, before either report totals them.
+            function add(record, date, category, group, label, party, amount, walletId = null) {
+                const value = p4_parseSafeFloat(amount);
+                const cents = Math.sign(value) * Math.round(Math.abs(value) * 100);
+                const wallet = walletId === null ? null : window.normalizePaymentMethodId(walletId);
+                if (!Number.isFinite(cents) || !inPeriod(date)) return;
+                if (wallet === null ? !includeNonCash : (!cents || !wallets.has(wallet))) return;
+                rows.push({ record, date, category, group, label, party, cents, wallet });
             }
 
+            const dateOf = record => window.formatStoreDisplayDate(record.date);
+            const addWallet = (record, category, group, label, party, direction = 1) =>
+                add(record, dateOf(record), category, group, label, party,
+                    direction * p4_parseSafeFloat(record.amount), record.wallet ?? 'cash');
+
             (p4_appData.invoices || []).forEach(inv => {
-                const category = inv.type === 'purchase' || inv.type === 'شراء' ? 'purchases' : 'receipts';
-                for (const { id } of wallets) addMovement(id, dateOnly(inv.date), category, window.getInvoiceWalletAmount(inv, id));
+                const date = dateOf(inv);
+                if (!inPeriod(date)) return;
+                const purchase = inv.type === 'purchase' || inv.type === 'شراء';
+                const party = describe(inv.partyName || inv.customerName || (purchase ? 'مورد' : 'زبون'), inv.id);
+                const total = p4_parseSafeFloat(inv.totalAmount ?? inv.total ?? inv.totalCost);
+                const paid = p4_parseSafeFloat(inv.paidAmount ?? inv.paid);
+                const remaining = Math.max(0, Math.round((total - paid) * 100)) / 100;
+                for (const wallet of wallets) {
+                    const amount = window.getInvoiceWalletAmount(inv, wallet);
+                    const label = purchase ? 'فاتورة شراء' : amount < 0 ? 'مرتجع مبيعات' : 'فاتورة بيع';
+                    add(inv, date, purchase ? 'purchases' : 'receipts', purchase ? 'suppliers' : amount < 0 ? 'refunds' : 'sales',
+                        remaining ? label + ' · مدفوع' : label, party, purchase ? -amount : amount, wallet);
+                }
+                if (remaining > 0) {
+                    add(inv, date, null, purchase ? 'purchaseDebt' : 'saleDebt',
+                        purchase ? 'فاتورة شراء · آجل' : 'فاتورة بيع · آجل', party, remaining);
+                }
             });
+
             (p4_appData.parties || []).forEach(party => {
-                const category = party.type === 'customer' ? 'receipts' : 'purchases';
-                (party.payments || []).forEach(pay => addMovement(pay.wallet, pay.date, category, pay.amount, window.getPartyPaymentDirection(party, pay)));
-            });
-            (p4_appData.expenses || []).forEach(exp => addMovement(exp.wallet, dateOnly(exp.date), 'expenses', exp.amount));
-            (p4_appData.salaries || []).forEach(pay => {
-                addMovement(pay.wallet, dateOnly(pay.date), 'payroll', pay.amount, window.getPayrollWalletDirection(pay));
-            });
-            (p4_appData.deposits || []).forEach(dep => addMovement(dep.wallet, dateOnly(dep.date), 'financing', dep.amount));
-            (p4_appData.partners || []).forEach(partner => {
-                (partner.withdrawals || []).forEach(w => {
-                    if (!w.isPartnerDeposit && w.type !== 'deposit') {
-                        addMovement(w.wallet, dateOnly(w.date), 'financing', w.amount, -1);
+                (party.payments || []).forEach(pay => {
+                    const direction = window.getPartyPaymentDirection(party, pay);
+                    const details = describe(party.name, pay.note);
+                    if (party.type === 'customer') {
+                        const advance = pay.receiptPurpose === 'future_credit'
+                            || (!pay.receiptPurpose && pay.note === 'سند قبض - رصيد مستقبلي');
+                        const payout = direction < 0;
+                        addWallet(pay, 'receipts', payout ? 'refunds' : advance ? 'advance' : 'debt',
+                            payout ? 'رد مبلغ لزبون' : advance ? 'عربون / رصيد مستقبلي' : 'سند قبض · سداد دين',
+                            details, direction);
+                    } else if (party.type === 'supplier' && direction) {
+                        addWallet(pay, 'purchases', 'suppliers',
+                            direction > 0 ? 'سند صرف لمورد' : 'سند قبض من مورد', details, -direction);
+                    } else if (party.type === 'supplier') {
+                        add(pay, dateOf(pay), null, 'supplierAdjustment',
+                            pay.type === 'credit_note' ? 'إشعار دائن' : 'زيادة دين مورد', details, pay.amount);
                     }
                 });
             });
-            (p4_appData.legacyMetadata?.cashTransfers || []).forEach(transfer => {
-                const date = dateOnly(transfer.createdAt);
-                addMovement(window.normalizePaymentMethodId(transfer.fromMethod), date, 'financing', transfer.amount, -1);
-                addMovement(window.normalizePaymentMethodId(transfer.toMethod), date, 'financing', transfer.amount);
+            (p4_appData.expenses || []).forEach(exp =>
+                addWallet(exp, 'expenses', 'expenses', 'مصروف تشغيلي', describe(exp.title, exp.notes), -1));
+            (p4_appData.salaries || []).forEach(pay => {
+                const direction = window.getPayrollWalletDirection(pay);
+                const details = describe(pay.employeeName, pay.note || pay.typeLabel);
+                if (direction) {
+                    addWallet(pay, 'payroll', 'payroll',
+                        direction < 0 ? 'مقبوضات من عامل' : pay.type === 'advance' ? 'سلفة عامل' : 'دفعة أجور', details, -direction);
+                } else {
+                    add(pay, dateOf(pay), null, 'staffDeduction', 'خصم عامل', details, pay.amount);
+                }
             });
+            (p4_appData.deposits || []).forEach(dep =>
+                addWallet(dep, 'financing', 'deposits', 'إيداع', dep.note || dep.type));
+            (p4_appData.partners || []).forEach(partner => {
+                (partner.withdrawals || []).forEach(record => {
+                    if (record.isPartnerDeposit || record.type === 'deposit') return;
+                    addWallet(record, 'financing', 'partners', 'مسحوبات شريك', describe(partner.name, record.note), -1);
+                });
+            });
+            (p4_appData.legacyMetadata?.cashTransfers || []).forEach(transfer => {
+                const date = window.formatStoreDisplayDate(transfer.date || transfer.createdAt);
+                const from = window.normalizePaymentMethodId(transfer.fromMethod);
+                const to = window.normalizePaymentMethodId(transfer.toMethod);
+                if (from === to) return;
+                const amount = p4_parseSafeFloat(transfer.amount);
+                add(transfer, date, 'financing', 'transfer', 'تحويل صادر', 'إلى ' + p4_getPaymentMethodLabel(to), -amount, from);
+                add(transfer, date, 'financing', 'transfer', 'تحويل وارد', 'من ' + p4_getPaymentMethodLabel(from), amount, to);
+            });
+            if (includeNonCash) {
+                (p4_appData.damaged || []).forEach(record => {
+                    const cost = record.costTotal ?? (p4_parseSafeFloat(record.quantity) * p4_parseSafeFloat(record.costPrice));
+                    add(record, dateOf(record), null, 'damage', 'بضاعة تالفة',
+                        describe(record.productName, record.reason), cost);
+                });
+            }
+            return rows;
+        }
+
+        function p4_getPeriodWalletMovements(wallets, start, end) {
+            const totals = { receipts: 0, purchases: 0, expenses: 0, payroll: 0, financing: 0 };
+            const byWallet = new Map(wallets.map(pm => [window.normalizePaymentMethodId(pm.id), { ...totals }]));
+            for (const row of p4_getPeriodMovements([...byWallet.keys()], start, end)) {
+                const cents = ['purchases', 'expenses', 'payroll'].includes(row.category) ? -row.cents : row.cents;
+                byWallet.get(row.wallet)[row.category] += cents;
+                totals[row.category] += cents;
+            }
             return { byWallet, totals };
         }
 
         function p4_getOperatingCashNet({ receipts, purchases, expenses, payroll }) {
             return receipts - purchases - expenses - payroll;
+        }
+
+        function p4_getClosingWalletIds() {
+            return [...new Set([
+                'cash', 'bank_palestine', 'jawwal_pay',
+                ...(p4_appData.paymentMethods || []).filter(pm => !p4_isDebtPaymentMethod(pm)).map(pm => pm.id)
+            ].map(window.normalizePaymentMethodId))];
+        }
+
+        function p4_getCashExplanation({ start, end }) {
+            const groups = {
+                sales: [],
+                oldCustomerDebt: [],
+                oldSupplierDebt: [],
+                unpaidPurchases: [],
+                advances: []
+            };
+            const wallets = new Set(p4_getClosingWalletIds());
+            const cents = value => Math.round(p4_parseSafeFloat(value) * 100);
+            const dateOf = record => p2_getTransactionDate(record);
+            const inPeriod = date => date >= start && date <= end;
+            const add = (group, name, date, amount) => {
+                if (amount > 0 && inPeriod(date)) groups[group].push({ name, date, amount });
+            };
+            const accounts = new Map();
+            const byId = new Map();
+            const byName = new Map();
+            for (const party of p4_appData.parties || []) {
+                if (party.type !== 'customer' && party.type !== 'supplier') continue;
+                accounts.set(party, []);
+                byId.set(String(party.id), party);
+                const key = party.type + ':' + String(party.name || '').trim();
+                byName.set(key, byName.has(key) ? null : party);
+            }
+
+            for (const invoice of p4_appData.invoices || []) {
+                const purchase = invoice.type === 'purchase' || invoice.type === 'شراء';
+                if (!purchase && invoice.type && invoice.type !== 'sale' && invoice.type !== 'بيع') continue;
+                const date = dateOf(invoice);
+                const type = purchase ? 'supplier' : 'customer';
+                const id = invoice.partyId || (purchase ? invoice.supplierId : invoice.customerId);
+                const invoiceName = String(invoice.partyName || invoice.customerName || '').trim();
+                const party = id ? byId.get(String(id)) : byName.get(type + ':' + invoiceName);
+                const name = party?.name || invoiceName || (purchase ? 'مورد عابر' : 'زبون عابر');
+                if (!purchase && inPeriod(date)) {
+                    const paid = [...wallets].reduce((total, wallet) => total + cents(window.getInvoiceWalletAmount(invoice, wallet)), 0);
+                    add('sales', name, date, paid);
+                }
+                if (!date) continue;
+                const remainder = p4_parseSafeFloat(invoice.remaining,
+                    p4_parseSafeFloat(invoice.totalAmount ?? invoice.total ?? invoice.totalCost)
+                    - p4_parseSafeFloat(invoice.paidAmount ?? invoice.paid));
+                const delta = cents(remainder);
+                if (party?.type === type) {
+                    accounts.get(party).push({ record: invoice, date, delta, purchase });
+                } else if (purchase) {
+                    add('unpaidPurchases', name, date, delta);
+                }
+            }
+
+            for (const [party, movements] of accounts) {
+                const isCustomer = party.type === 'customer';
+                const oldDebtGroup = isCustomer ? 'oldCustomerDebt' : 'oldSupplierDebt';
+                const name = party.name || (isCustomer ? 'زبون' : 'مورد');
+                for (const payment of party.payments || []) {
+                    const date = dateOf(payment);
+                    if (!date) continue;
+                    const amount = cents(payment.amount);
+                    const direction = window.getPartyPaymentDirection(party, payment);
+                    const delta = isCustomer
+                        ? cents(p4_parseSafeFloat(payment.legacyBalanceDelta, -direction * amount / 100))
+                        : payment.type === 'debt_increase' ? amount
+                            : payment.type === 'credit_note' ? -amount : -direction * amount;
+                    const settled = direction > 0 && wallets.has(window.normalizePaymentMethodId(payment.wallet)) ? amount : 0;
+                    const advance = isCustomer && (payment.receiptPurpose === 'future_credit'
+                        || (!payment.receiptPurpose && payment.note === 'سند قبض - رصيد مستقبلي'));
+                    const legacyExtra = isCustomer && !payment.receiptPurpose && payment.invoiceId
+                        && payment.note?.startsWith('فرق المقبوض من الفاتورة ');
+                    movements.push({ record: payment, date, delta, settled, advance, legacyExtra });
+                }
+                if (!movements.length) continue;
+                for (const movement of movements) {
+                    movement.timestamp = p2_getActivityTimestamp(movement.record.timestamp);
+                    movement.postedAt = p2_getPostedTime(movement.record, movement.timestamp);
+                }
+                const currentBalance = p4_parseSafeFloat(party.balance, null);
+                const opening = p4_parseSafeFloat(party.initialBalance, null);
+                const openingCents = opening === null
+                    ? (currentBalance === null ? 0 : cents(currentBalance) - movements.reduce((sum, entry) => sum + entry.delta, 0))
+                    : cents(opening);
+                const openingDate = dateOf({ date: party.createdDate, timestamp: party.createdAt });
+                if (openingCents) movements.push({ date: openingDate, delta: openingCents, postedAt: 0, timestamp: 0 });
+                movements.sort((a, b) => a.date.localeCompare(b.date)
+                    || a.postedAt - b.postedAt || a.timestamp - b.timestamp);
+                const debts = [];
+                let head = 0;
+                let credit = 0;
+
+                // Vouchers are posted to the account, so settlements consume its oldest outstanding charges first.
+                for (const entry of movements) {
+                    if (entry.date > end) break;
+                    if (entry.delta > 0) {
+                        const usedCredit = Math.min(credit, entry.delta);
+                        credit -= usedCredit;
+                        if (entry.delta > usedCredit) debts.push({ ...entry, amount: entry.delta - usedCredit });
+                        continue;
+                    }
+                    let payment = -entry.delta;
+                    let oldPaid = 0;
+                    while (payment > 0 && head < debts.length) {
+                        const debt = debts[head];
+                        const applied = Math.min(payment, debt.amount);
+                        debt.amount -= applied;
+                        payment -= applied;
+                        if (debt.date < start) oldPaid += applied;
+                        if (!debt.amount) head++;
+                    }
+                    credit += payment;
+                    if (entry.advance) {
+                        add('advances', name, entry.date, entry.settled);
+                    } else {
+                        add(oldDebtGroup, name, entry.date, Math.min(entry.settled || 0, oldPaid));
+                        if (entry.legacyExtra) add('advances', name, entry.date, Math.min(entry.settled, payment));
+                    }
+                }
+                for (const debt of debts.slice(head)) {
+                    if (debt.purchase) add('unpaidPurchases', name, debt.date, debt.amount);
+                }
+            }
+            return groups;
+        }
+
+        function p4_renderCashExplanation(range, print = false) {
+            const groups = p4_getCashExplanation(range);
+            const labels = [
+                ['sales', 'قبضنا من شغل اليوم', 'المدفوع فعلياً من فواتير الفترة فقط.'],
+                ['oldCustomerDebt', 'تحصيل ديون قديمة', 'دفعات لحسابات قبل بداية الفلتر.'],
+                ['oldSupplierDebt', 'دفعنا لديون موردين قديمة', 'سداد حسابات سابقة، لا بضاعة جديدة.'],
+                ['unpaidPurchases', 'بضاعة أخذناها بالدين', 'دخلت المحل ولم يُدفع ثمنها بعد.'],
+                ['advances', 'عربون', 'أمانة لطلب لم يُسلَّم بعد، وليست ربحاً.']
+            ];
+            const amount = value => `<bdi class="p4_cash_explanation_amount" dir="ltr">${p4_formatMoney(value / 100)} ₪</bdi>`;
+            const items = labels.map(([key, label, explanation]) => {
+                const entries = groups[key];
+                const total = entries.reduce((sum, entry) => sum + entry.amount, 0);
+                if (print && !total) return '';
+                const line = `<span><strong>${label}</strong><span class="p4_cash_explanation_note">${explanation}</span></span>${amount(total)}`;
+                if (print) return `<div class="p4_cash_explanation_line">${line}</div>`;
+                const list = entries.slice().sort((a, b) => b.date.localeCompare(a.date)).map(entry =>
+                    `<li><span>${p4_reportText(entry.name)} <bdi class="p4_cash_explanation_note" dir="ltr">${p4_reportText(entry.date)}</bdi></span>${amount(entry.amount)}</li>`).join('');
+                return `<details class="p4_report_disclosure">
+                    <summary class="p4_cash_explanation_line">${line}</summary>
+                    ${list ? `<ul class="p4_cash_explanation_details">${list}</ul>`
+                        : '<p class="p4_cash_explanation_note p4_cash_explanation_details">لا توجد حركات في هذه الفترة.</p>'}
+                </details>`;
+            }).join('');
+            if (!items) return '';
+            const heading = print ? 'h2' : 'h4';
+            return `<section class="p4_cash_explanation">
+                <${heading}>توضيح سريع (للفهم فقط — لا يُجمع)</${heading}>
+                <div class="p4_cash_explanation_items">${items}</div>
+            </section>`;
+        }
+
+        function p4_getClosingMovementTime(record) {
+            const stored = p4_toEnglishDigits(record.time || String(record.createdAt || '').split(/[T ]/)[1]).trim();
+            const match = stored.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM|ص|م)?/i);
+            if (match) {
+                const [, hours, minutes, seconds = '00', period] = match;
+                const hour = period ? Number(hours) % 12 + (/^(pm|م)$/i.test(period) ? 12 : 0) : Number(hours);
+                return `${String(hour).padStart(2, '0')}:${minutes}:${seconds}`;
+            }
+            const timestamp = Number(record.timestamp);
+            if (!timestamp || !Number.isFinite(timestamp)) return '';
+            return new Date(timestamp).toTimeString().slice(0, 8);
+        }
+
+        function p4_renderPeriodClosing(range, now) {
+            const bank = 'bank_palestine';
+            const jawwal = 'jawwal_pay';
+            const walletIds = p4_getClosingWalletIds();
+            const rows = p4_getPeriodMovements(walletIds, range.start, range.end, true)
+                .map(row => ({ ...row, time: p4_getClosingMovementTime(row.record) }))
+                .sort((a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time)
+                    || (Number(b.record.timestamp) || 0) - (Number(a.record.timestamp) || 0));
+
+            const inflow = [
+                ['sales:cash', 'مبيعات نقدية جديدة (كاش)'],
+                ['debt:cash', 'تحصيل ديون قديمة (سندات قبض كاش)'],
+                ['sales:bank_palestine', 'بنك فلسطين — مبيعات'],
+                ['debt:bank_palestine', 'بنك فلسطين — سداد ديون'],
+                ['sales:jawwal_pay', 'جوال باي — مبيعات'],
+                ['debt:jawwal_pay', 'جوال باي — سداد ديون'],
+                ['advance', 'عربون / رصيد مستقبلي'],
+                ['deposits', 'إيداعات رأس مال / شركاء وتغذية الصندوق']
+            ];
+            const outflow = [
+                ['suppliers', 'مشتريات بضاعة وسداد موردين'],
+                ['expenses', 'مصاريف تشغيلية يومية'],
+                ['payroll', 'رواتب وسلف عمال'],
+                ['partners', 'مسحوبات شركاء'],
+                ['refunds', 'مرتجعات ومبالغ مردودة للزبائن']
+            ];
+            const walletTotals = { cash: { in: 0, out: 0 }, [bank]: { in: 0, out: 0 }, [jawwal]: { in: 0, out: 0 } };
+            const inGroups = new Map(inflow.map(([key]) => [key, 0]));
+            const outGroups = new Map(outflow.map(([key]) => [key, 0]));
+            const totals = { in: 0, out: 0, saleDebt: 0, damage: 0 };
+            for (const row of rows) {
+                if (row.wallet === null) {
+                    if (row.group === 'saleDebt' || row.group === 'damage') totals[row.group] += row.cents;
+                    continue;
+                }
+                const wallet = (row.wallet === bank || row.wallet === jawwal) ? row.wallet
+                    : p4_isCashWallet(row.wallet) ? 'cash' : 'other';
+                const incoming = row.cents > 0;
+                const side = incoming ? 'in' : 'out';
+                const amount = Math.abs(row.cents);
+                const groups = incoming ? inGroups : outGroups;
+                let group = row.group;
+                if (incoming && (group === 'sales' || group === 'debt')) group += ':' + wallet;
+                totals[side] += amount;
+                if (walletTotals[wallet]) walletTotals[wallet][side] += amount;
+                groups.set(group, (groups.get(group) || 0) + amount);
+            }
+
+            const amount = cents => `<bdi class="p4_closing_amount" dir="ltr">${p4_formatMoney(cents / 100)} ₪</bdi>`;
+            const date = value => `<bdi dir="ltr">${p4_reportText(value)}</bdi>`;
+            const periodDates = (start, end) => `من ${date(start)} إلى ${date(end)}`;
+            let period = periodDates(range.start, range.end);
+            if (p4_reportPeriodMode === 'today') period = `اليوم ${date(range.todayStr)}`;
+            if (p4_reportPeriodMode === 'all') {
+                period = rows.length ? `جميع الفترات · ${periodDates(rows.at(-1).date, rows[0].date)}` : 'جميع الفترات';
+            }
+            const flowRow = (label, cents, className = '') =>
+                `<div class="${className}"><dt>${label}</dt><dd>${amount(cents)}</dd></div>`;
+            const groupRows = (groups, required, optional) => [
+                ...required.map(([key, label]) => flowRow(label, groups.get(key))),
+                ...optional.filter(([key]) => groups.get(key)).map(([key, label]) => flowRow(label, groups.get(key)))
+            ].join('');
+            const otherTotal = (groups, defined) => [...groups].reduce((sum, [key, cents]) =>
+                defined.some(([known]) => key === known) ? sum : sum + cents, 0);
+            const extraIn = [
+                ['sales:other', 'مبيعات بطرق دفع أخرى'], ['debt:other', 'سداد ديون بطرق دفع أخرى'],
+                ['suppliers', 'مبالغ مستردة من موردين'], ['payroll', 'مقبوضات من عمال'], ['transfer', 'تحويلات واردة بين الصناديق']
+            ];
+            const extraOut = [['transfer', 'تحويلات صادرة بين الصناديق']];
+            const renderFlow = (title, totalLabel, total, groups, required, optional, nonCashLabel, nonCash) => {
+                const adjustments = otherTotal(groups, [...required, ...optional]);
+                return `<section><h2>${title}</h2><dl>
+                    ${groupRows(groups, required, optional)}
+                    ${adjustments ? flowRow('تسويات أخرى', adjustments) : ''}
+                    ${flowRow(totalLabel, total, 'p4_closing_total')}
+                    ${flowRow(nonCashLabel, nonCash, 'p4_closing_non_cash')}
+                </dl></section>`;
+            };
+            const card = (wallet, title, detail) => {
+                const flow = walletTotals[wallet];
+                return `<section><h2>${title}</h2><strong>${amount(flow.in - flow.out)}</strong><p>${detail}</p></section>`;
+            };
+            const cash = walletTotals.cash;
+            const ledger = rows.map(row => {
+                const nonCash = row.wallet === null;
+                const kind = nonCash ? 'noncash' : row.cents > 0 ? 'in' : 'out';
+                const method = nonCash
+                    ? (row.group === 'saleDebt' || row.group === 'purchaseDebt' ? 'على الحساب' : 'غير نقدي')
+                    : p4_getPaymentMethodLabel(row.wallet);
+                return `<tr>
+                    <td>${date(row.date)}${row.time ? `<br>${date(row.time)}` : ''}</td>
+                    <td><span class="p4_closing_badge" data-direction="${kind}">${row.label}</span></td>
+                    <td>${p4_reportText(row.party || '—')}</td>
+                    <td>${p4_reportText(method)}</td>
+                    <td>${amount(row.cents)}</td>
+                </tr>`;
+            }).join('');
+            const saleDebtLabel = p4_reportPeriodMode === 'today' ? 'مبيعات آجلة اليوم' : 'مبيعات آجلة للفترة';
+            return `<article class="p4_closing_report" lang="ar" dir="rtl">
+                <header class="p4_closing_header">
+                    <h1>مقهى زينة — ملخص تسكير الوردية وجرد الفترة</h1>
+                    <p>${period} · وقت التوليد ${date(p4_getWesternDateString(now))} ${date(p4_getWesternTimeString(now))}</p>
+                </header>
+                <div class="p4_closing_cards">
+                    ${card('cash', 'صافي الكاش المطلوب تسليمه (الدرج)', `مقبوض ${amount(cash.in)} · مدفوع ${amount(cash.out)}`)}
+                    ${card(bank, 'صافي حركة بنك فلسطين', `الرصيد الدائم الكلي ${amount(Math.round(p4_getWalletCurrentBalance(bank) * 100))}`)}
+                    ${card(jawwal, 'صافي حركة جوال باي', `الرصيد الدائم الكلي ${amount(Math.round(p4_getWalletCurrentBalance(jawwal) * 100))}`)}
+                </div>
+                <div class="p4_closing_flows">
+                    ${renderFlow('المقبوضات والتدفقات الداخلة', 'إجمالي الداخل الفعلي', totals.in, inGroups, inflow, extraIn,
+                        saleDebtLabel + ' (دين جديد - لا يدخل الدرج)', totals.saleDebt)}
+                    ${renderFlow('المدفوعات والمصاريف الخارجة', 'إجمالي الخارج الفعلي', totals.out, outGroups, outflow, extraOut,
+                        'خسائر بضاعة تالفة (غير نقدي)', totals.damage)}
+                </div>
+                ${p4_renderCashExplanation(range, true)}
+                <section class="p4_closing_ledger">
+                    <h2>السجل الموحد لكافة حركات الفترة (فواتير + سندات قبض + مصاريف)</h2>
+                    <table>
+                        <thead><tr><th scope="col">الوقت</th><th scope="col">نوع الحركة</th><th scope="col">الطرف / البيان</th><th scope="col">طريقة الدفع</th><th scope="col">المبلغ</th></tr></thead>
+                        <tbody>${ledger || '<tr><td colspan="5">لا توجد حركات في الفترة المحددة</td></tr>'}</tbody>
+                    </table>
+                </section>
+                <footer class="p4_closing_signatures">
+                    <div>توقيع الكاشير المسلّم</div><div>توقيع المدير المستلم</div>
+                </footer>
+            </article>`;
+        }
+
+        function p4_printPeriodClosing() {
+            const area = document.getElementById('unifiedPrintableArea');
+            if (!area || area.classList.contains('p4_closing_print_area')) return;
+            area.innerHTML = p4_renderPeriodClosing(p4_getReportDateRange(), new Date());
+            area.classList.add('p4_closing_print_area');
+            window.addEventListener('afterprint', () => {
+                area.classList.remove('p4_closing_print_area');
+                area.replaceChildren();
+            }, { once: true });
+            window.print();
         }
 
         function p4_updateReportData() {
@@ -699,13 +1084,15 @@
             setText('cashMovementOperatingNet', formatSignedCents(operatingNet));
             setText('cashMovementFinancing', formatSignedCents(totals.financing));
             setText('cashMovementTotalNet', formatSignedCents(operatingNet + totals.financing));
+            const explanation = document.getElementById('p4_cashExplanation');
+            if (explanation) explanation.innerHTML = p4_renderCashExplanation(range);
 
             const periodCol = document.getElementById('p4_reportPeriodWalletsCol');
             const allTimeCol = document.getElementById('p4_reportAllTimeWalletsCol');
             if (periodCol) {
                 periodCol.innerHTML = '';
                 validWallets.forEach(pm => {
-                    const movements = byWallet.get(pm.id);
+                    const movements = byWallet.get(window.normalizePaymentMethodId(pm.id));
                     const netPeriod = p4_getOperatingCashNet(movements) + movements.financing;
 
                     const row = document.createElement('div');
@@ -1367,10 +1754,10 @@
                 tr.innerHTML = `
                     <td data-label="اسم الشريك" class="font-extrabold">${p4_escapeHtml(pt.name)}</td>
                     <td data-label="رقم الهاتف">${p4_escapeHtml(pt.phone || '--')}</td>
-                    <td data-label="النسبة"><span class="px-2.5 py-0.5 rounded-lg p4_badge_sky text-sm">${p4_formatMoney(pt.sharePercent)}%</span></td>
-                    <td data-label="نصيب الربح" class="text-sky-800 font-extrabold">${p4_formatMoney(pt.shareProfit)}</td>
-                    <td data-label="المسحوب" class="text-amber-700 font-bold">${p4_formatMoney(pt.drawn)}</td>
-                    <td data-label="المتبقي"><span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg ${pt.remaining >= 0 ? 'p4_badge_success' : 'p4_badge_danger'} text-sm"><span dir="ltr" lang="en">${p4_formatMoney(Math.abs(pt.remaining))}</span><span class="text-xs font-bold">${pt.remaining >= 0 ? 'له أرباح' : 'سحب زائد'}</span></span></td>
+                    <td data-label="النسبة"><span class="inline-flex items-center px-2.5 py-0.5 rounded-lg p4_badge_sky text-sm whitespace-nowrap" dir="ltr" lang="en">${p4_formatMoney(pt.sharePercent)}%</span></td>
+                    <td data-label="نصيب الربح" class="text-sky-800 font-extrabold whitespace-nowrap">${p4_formatMoney(pt.shareProfit)}</td>
+                    <td data-label="المسحوب" class="text-amber-700 font-bold whitespace-nowrap">${p4_formatMoney(pt.drawn)}</td>
+                    <td data-label="المتبقي"><span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg whitespace-nowrap ${pt.remaining >= 0 ? 'p4_badge_success' : 'p4_badge_danger'} text-sm"><span dir="ltr" lang="en">${p4_formatMoney(Math.abs(pt.remaining))}</span><span class="text-xs font-bold">${pt.remaining >= 0 ? 'له أرباح' : 'سحب زائد'}</span></span></td>
                 `;
                 tbody.appendChild(tr);
             });
@@ -3113,6 +3500,7 @@
         window.p4_parseSafeFloat = p4_parseSafeFloat;
         window.p4_printFinancialCenterReport = p4_printFinancialCenterReport;
         window.p4_printFullCommercialReportView = p4_printFullCommercialReportView;
+        window.p4_printPeriodClosing = p4_printPeriodClosing;
         window.p4_printPartnersReport = p4_printPartnersReport;
         window.p4_printProductAnalysisReport = p4_printProductAnalysisReport;
         window.p4_printReportKpiReport = p4_printReportKpiReport;

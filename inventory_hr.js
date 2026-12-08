@@ -858,7 +858,7 @@ function p3_openEditCompositeProductModal(prodId) {
     document.getElementById('p3_compBarcodeInput').value = prod.code || '';
     document.getElementById('p3_compSalePriceInput').value = prod.salePrice || 0;
     document.getElementById('p3_compSellableInput').checked = prod.sellable !== false;
-    p3_currentRecipeComponents = JSON.parse(JSON.stringify(prod.components || []));
+    p3_currentRecipeComponents = Array.isArray(prod.components) ? JSON.parse(JSON.stringify(prod.components)) : [];
 
     p3_populateCompItemSelect();
     p3_renderRecipeItems();
@@ -932,11 +932,12 @@ function p3_renderRecipeItems() {
                 </div>
                 <div class="flex items-center gap-2">
                     <span class="font-bold text-slate-900">${p3_formatMoney(cost)}</span>
-                    <button type="button" onclick="p3_removeComponentFromRecipe(${idx})" class="text-rose-500 hover:text-rose-700 p-1.5" aria-label="حذف المكون">
-                        <svg class="p3_svg_icon p3_svg_icon_sm" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/></svg>
+                    <button type="button" class="text-rose-600 hover:text-rose-700 p-1.5" aria-label="${p ? 'إزالة المكوّن من الوصفة' : 'إزالة الصنف المحذوف من الوصفة'}">
+                        ${p ? '<svg class="p3_svg_icon p3_svg_icon_sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/></svg>' : 'إزالة'}
                     </button>
                 </div>
             `;
+            itemRow.querySelector('button').addEventListener('click', () => p3_removeComponentFromRecipe(idx));
             container.appendChild(itemRow);
         });
     }
@@ -947,58 +948,67 @@ function p3_renderRecipeItems() {
 async function p3_saveCompositeProduct() {
     if (document.getElementById('p3_compProductId')?.value) { if (!(await window.appConfirm('تحذير: هل توافق على حفظ التعديلات على هذا السجل؟'))) return; }
     const compId = document.getElementById('p3_compProductId')?.value;
+    const products = p3_appData.products || [];
+    const prod = compId ? products.find(p => p.id === compId && p.isComposite) : null;
     const name = document.getElementById('p3_compNameInput')?.value.trim();
     const code = document.getElementById('p3_compBarcodeInput')?.value.trim();
     const salePrice = p3_parseSafeFloat(document.getElementById('p3_compSalePriceInput')?.value) || 0;
     const sellable = document.getElementById('p3_compSellableInput')?.checked ?? true;
 
+    if (compId && !prod) { p3_showToast('تعذر العثور على المنتج لتحديثه', 'error'); return; }
     if (!name) { p3_showToast("يرجى كتابة اسم المنتج المركب", "error"); return; }
-    if (window.isDuplicateName && window.isDuplicateName(p3_appData.products || [], name, compId || null)) {
+    if (name !== prod?.name && window.isDuplicateName?.(products, name, compId || null)) {
         window.appAlert('هذا الاسم مسجل مسبقاً في النظام ولا يمكن تكراره', 'error');
         return;
     }
-    if (p3_currentRecipeComponents.length === 0) { p3_showToast("يجب إضافة مكون واحد على الأقل للوصفة", "error"); return; }
 
-    let calculatedCost = 0;
-    p3_currentRecipeComponents.forEach(cmp => {
-        const p = (p3_appData.products || []).find(it => it.id === cmp.productId);
-        if (p) calculatedCost += (p.costPrice || 0) * cmp.quantity;
-    });
+    const ingredients = new Map(products.filter(item => item.id !== compId).map(item => [item.id, item]));
+    const isUsable = component => ingredients.has(component?.productId)
+        && p3_parseSafeFloat(component.quantity) > 0;
+    const usableComponents = p3_currentRecipeComponents.filter(isUsable);
+    const hadUsableComponents = Array.isArray(prod?.components) && prod.components.some(isUsable);
+    // A legacy recipe with no live ingredients can still be cleaned up and edited.
+    if (!usableComponents.length && (!prod || hadUsableComponents)) {
+        p3_showToast('أضف مكوّناً موجوداً في المخزن لحفظ الوصفة', 'error');
+        return;
+    }
+    const calculatedCost = usableComponents.reduce((sum, cmp) =>
+        sum + p3_parseSafeFloat(ingredients.get(cmp.productId).costPrice) * p3_parseSafeFloat(cmp.quantity), 0);
+    const recipe = JSON.parse(JSON.stringify(p3_currentRecipeComponents));
+    const costPrice = Math.round(calculatedCost * 100) / 100;
 
-    if (compId) {
-        const prod = (p3_appData.products || []).find(p => p.id === compId);
-        if (prod) {
-            prod.name = name;
-            prod.code = code;
-            prod.salePrice = salePrice;
-            prod.sellable = sellable;
-            prod.costPrice = Math.round(calculatedCost * 100) / 100;
-            prod.components = JSON.parse(JSON.stringify(p3_currentRecipeComponents));
-            p3_showToast("تم تحديث المنتج بنجاح", "success");
-        }
+    if (prod) {
+        prod.name = name;
+        prod.code = code;
+        prod.salePrice = salePrice;
+        prod.sellable = sellable;
+        if (usableComponents.length) prod.costPrice = costPrice;
+        prod.components = recipe;
     } else {
         const newComp = {
             id: 'prod_' + Date.now(),
             code: code || 'CMP-' + Math.floor(100 + Math.random() * 900),
             name,
             unit: 'منتج',
-            costPrice: Math.round(calculatedCost * 100) / 100,
+            costPrice,
             salePrice,
             sellable,
             stockQuantity: 0,
             minAlertQty: 5,
             isComposite: true,
-            components: JSON.parse(JSON.stringify(p3_currentRecipeComponents)),
+            components: recipe,
             notes: 'منتج تجميعي'
         };
-        p3_appData.products.push(newComp);
-        p3_showToast("تم إنشاء المنتج بنجاح", "success");
+        products.push(newComp);
+        p3_appData.products = products;
     }
 
     p3_appData.hasUnsavedChanges = true;
-    p3_saveData();
+    const saved = p3_saveData();
     p3_closeCompositeProductModal();
     p3_renderInventoryList();
+    if (typeof p1_refreshProductAvailability === 'function') p1_refreshProductAvailability();
+    if ((await saved) !== false) p3_showToast(prod ? 'تم تحديث المنتج بنجاح' : 'تم إنشاء المنتج بنجاح', 'success');
 }
 
 function p3_openStockAdjustModal(prodId) {

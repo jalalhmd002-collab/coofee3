@@ -422,10 +422,10 @@
                             <div class="flex items-center gap-2 w-full">
                                 <div class="relative flex-1 min-w-0">
                                     <div class="app-search-clear-wrap relative">
-                                        <input type="text" id="p1_partySearchInput" onfocus="p1_handlePartyInputFocus()" onblur="p1_handlePartyInputBlur()" oninput="p1_handlePartySearch(this.value)" onkeydown="p1_handlePartySearchKeyDown(event)" placeholder="اسم الزبون (زبون عابر)..." class="w-full px-3 text-[#0F172A] font-bold">
+                                        <input type="text" id="p1_partySearchInput" role="combobox" aria-label="اسم الزبون" aria-autocomplete="list" aria-controls="p1_partySuggestions" aria-expanded="false" autocomplete="off" onfocus="p1_handlePartyInputFocus()" onclick="p1_handlePartyInputFocus()" onblur="p1_handlePartyInputBlur()" oninput="p1_handlePartySearch(this.value)" onkeydown="p1_handlePartySearchKeyDown(event)" placeholder="اسم الزبون (زبون عابر)..." class="w-full px-3 text-[#0F172A] font-bold">
                                         <button type="button" onclick="window.appClearSearchInput('p1_partySearchInput')" class="app-search-clear-btn" title="مسح" aria-label="مسح">×</button>
                                     </div>
-                                    <div id="p1_partySuggestions" class="hidden absolute top-full right-0 left-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-2xl z-50"></div>
+                                    <div id="p1_partySuggestions" role="listbox" aria-label="الزبائن حسب آخر تعامل" onscroll="if (this.scrollHeight - this.scrollTop - this.clientHeight < 48) p1_appendPartySuggestions()" class="hidden absolute top-full right-0 left-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-2xl z-50"></div>
                                 </div>
                                 <button type="button" id="p1_mobileResetInvoiceBtn" onclick="p1_resetInvoiceForm()" aria-label="تفريغ الفاتورة">تفريغ</button>
                                 <button type="button" id="p1_btnPosCalculator" onclick="window.home_openCalculatorModal()" title="الآلة الحاسبة" aria-label="الآلة الحاسبة" class="p1_pos_calc_btn h-11 rounded-xl border border-slate-200 bg-white hover:bg-sky-50 text-slate-700 hover:text-[#0284C7] flex items-center justify-center shrink-0 shadow-xs transition">
@@ -2750,7 +2750,8 @@
                 </div>
 
                 <div class="space-y-3">
-                    <div class="app-filter-periods flex flex-wrap items-center gap-2" role="group" aria-label="فترة التقرير">
+                    <div class="app-filter-periods p4_closing_filters flex flex-wrap items-center gap-2" role="group" aria-label="فترة التقرير">
+                        <button type="button" onclick="p4_printPeriodClosing()" class="p4_btn_secondary px-4">طباعة تسكير الفترة</button>
                         <button type="button" id="p4_repBtnToday" onclick="p4_setReportPeriod('today')" class="p4_btn_primary px-4">اليوم</button>
                         <button type="button" id="p4_repBtnCustom" onclick="p4_setReportPeriod('custom')" class="p4_btn_secondary px-4">فترة مخصصة</button>
                         <button type="button" id="p4_repBtnAll" onclick="p4_setReportPeriod('all')" class="p4_btn_secondary px-4">الكل (جميع الفترات)</button>
@@ -2870,6 +2871,7 @@
                                 </tr>
                             </tbody>
                         </table>
+                        <div id="p4_cashExplanation"></div>
                     </section>
 
                     <!-- جدول / بطاقات تحليل المنتجات الأكثر مبيعاً (هجين) -->
@@ -2903,20 +2905,20 @@
 
             <!-- ======================= 2. الشركاء وتوزيع الأرباح ======================= -->
             <section id="p4_tab-partners" class="hidden space-y-5">
-                <div class="p4_surface_card flex flex-wrap items-center justify-between gap-3">
+                <div class="p4_surface_card flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div>
                         <h2>الشركاء والأرباح</h2>
                     </div>
-                    <div class="flex flex-wrap items-center gap-2.5">
-                        <button type="button" onclick="p4_toggleHybridDisplayMode()" class="p4_btn_sky_soft px-4 flex items-center gap-2">
-                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                    <div class="w-full sm:w-auto flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="p4_toggleHybridDisplayMode()" class="p4_btn_sky_soft flex-1 sm:flex-initial justify-center px-3 sm:px-4 flex items-center gap-1.5 whitespace-nowrap">
+                            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
                             <span class="p4_mode_btn_text">بطاقات</span>
                         </button>
-                        <button type="button" onclick="p4_exportPartnersExcel()" class="p4_btn_sky_soft px-4 flex items-center gap-2">
-                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                        <button type="button" onclick="p4_exportPartnersExcel()" class="p4_btn_sky_soft flex-1 sm:flex-initial justify-center px-3 sm:px-4 flex items-center gap-1.5 whitespace-nowrap">
+                            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
                             <span>تصدير Excel</span>
                         </button>
-                        <button type="button" onclick="p4_printPartnersReport()" class="w-11 h-11 rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 flex items-center justify-center shadow-xs transition" title="طباعة التقرير" aria-label="طباعة التقرير">
+                        <button type="button" onclick="p4_printPartnersReport()" class="shrink-0 w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 flex items-center justify-center shadow-xs transition" title="طباعة التقرير" aria-label="طباعة التقرير">
                             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
                         </button>
                     </div>
@@ -2966,12 +2968,12 @@
 
                 <!-- قائمة الشركاء وحصص الأرباح -->
                 <div class="p4_surface_card space-y-3">
-                    <div class="app-sticky-toolbar flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-                        <div class="flex items-center gap-2">
-                            <h3 class="font-semibold">قائمة الشركاء وحصص الأرباح</h3>
-                            <span id="p4_partnersListCount" class="px-3 py-1 rounded-lg p4_badge_sky text-sm">0 شريك</span>
+                    <div class="app-sticky-toolbar flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 border-b border-slate-100 pb-2.5">
+                        <div class="flex items-center justify-between sm:justify-start gap-2 w-full sm:w-auto min-w-0">
+                            <h3 class="font-semibold truncate">قائمة الشركاء وحصص الأرباح</h3>
+                            <span id="p4_partnersListCount" class="px-3 py-1 rounded-lg p4_badge_sky text-sm whitespace-nowrap shrink-0">0 شريك</span>
                         </div>
-                        <button type="button" onclick="p4_openNewPartnerModal()" class="h-[38px] px-4 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white font-semibold text-sm shadow-xs transition">+ شريك جديد</button>
+                        <button type="button" onclick="p4_openNewPartnerModal()" class="w-full sm:w-auto h-[38px] px-4 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white font-semibold text-sm shadow-xs transition whitespace-nowrap">+ شريك جديد</button>
                     </div>
 
                     <div class="p4_hybrid_scroll p4_partners_scroll p4_hybrid_container app-list-scroll-10">
